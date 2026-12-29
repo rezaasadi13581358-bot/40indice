@@ -37,7 +37,19 @@
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256"
-      }
+      },
+      "protocolMappers": [
+        {
+          "name": "sandbox-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "kh-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
     }
   ],
   "users": [
@@ -50,7 +62,8 @@
       "firstName": "Synthetic",
       "lastName": "sandbox-farmer",
       "email": "sandbox-farmer@example.invalid",
-      "emailVerified": true
+      "emailVerified": true,
+      "id": "00000000-0000-4000-8000-000000000001"
     },
     {
       "username": "sandbox-facilitator",
@@ -61,7 +74,8 @@
       "firstName": "Synthetic",
       "lastName": "sandbox-facilitator",
       "email": "sandbox-facilitator@example.invalid",
-      "emailVerified": true
+      "emailVerified": true,
+      "id": "00000000-0000-4000-8000-000000000002"
     },
     {
       "username": "sandbox-reviewer",
@@ -72,7 +86,8 @@
       "firstName": "Synthetic",
       "lastName": "sandbox-reviewer",
       "email": "sandbox-reviewer@example.invalid",
-      "emailVerified": true
+      "emailVerified": true,
+      "id": "00000000-0000-4000-8000-000000000003"
     },
     {
       "username": "sandbox-admin-role",
@@ -83,7 +98,8 @@
       "firstName": "Synthetic",
       "lastName": "sandbox-admin-role",
       "email": "sandbox-admin-role@example.invalid",
-      "emailVerified": true
+      "emailVerified": true,
+      "id": "00000000-0000-4000-8000-000000000004"
     },
     {
       "username": "sandbox-outsider",
@@ -94,7 +110,8 @@
       "firstName": "Synthetic",
       "lastName": "sandbox-outsider",
       "email": "sandbox-outsider@example.invalid",
-      "emailVerified": true
+      "emailVerified": true,
+      "id": "00000000-0000-4000-8000-000000000005"
     }
   ]
 }
