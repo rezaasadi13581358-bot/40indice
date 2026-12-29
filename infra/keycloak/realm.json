@@ -39,5 +39,62 @@
         "pkce.code.challenge.method": "S256"
       }
     }
+  ],
+  "users": [
+    {
+      "username": "sandbox-farmer",
+      "enabled": true,
+      "realmRoles": [
+        "farmer"
+      ],
+      "firstName": "Synthetic",
+      "lastName": "sandbox-farmer",
+      "email": "sandbox-farmer@example.invalid",
+      "emailVerified": true
+    },
+    {
+      "username": "sandbox-facilitator",
+      "enabled": true,
+      "realmRoles": [
+        "facilitator"
+      ],
+      "firstName": "Synthetic",
+      "lastName": "sandbox-facilitator",
+      "email": "sandbox-facilitator@example.invalid",
+      "emailVerified": true
+    },
+    {
+      "username": "sandbox-reviewer",
+      "enabled": true,
+      "realmRoles": [
+        "reviewer"
+      ],
+      "firstName": "Synthetic",
+      "lastName": "sandbox-reviewer",
+      "email": "sandbox-reviewer@example.invalid",
+      "emailVerified": true
+    },
+    {
+      "username": "sandbox-admin-role",
+      "enabled": true,
+      "realmRoles": [
+        "territory-admin"
+      ],
+      "firstName": "Synthetic",
+      "lastName": "sandbox-admin-role",
+      "email": "sandbox-admin-role@example.invalid",
+      "emailVerified": true
+    },
+    {
+      "username": "sandbox-outsider",
+      "enabled": true,
+      "realmRoles": [
+        "farmer"
+      ],
+      "firstName": "Synthetic",
+      "lastName": "sandbox-outsider",
+      "email": "sandbox-outsider@example.invalid",
+      "emailVerified": true
+    }
   ]
 }
