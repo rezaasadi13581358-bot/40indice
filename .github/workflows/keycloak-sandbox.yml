@@ -2,7 +2,7 @@ name: Keycloak sandbox
 on:
   push:
     branches: [feature/kh-we-01]
-    paths: ['infra/keycloak/**', '.github/workflows/keycloak-sandbox.yml']
+    paths: ['infra/keycloak/**', 'src/lib/actor-registry/**', '.github/workflows/keycloak-sandbox.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -48,8 +48,10 @@ jobs:
           for user in sandbox-farmer sandbox-facilitator sandbox-reviewer sandbox-admin-role sandbox-outsider; do
             docker compose exec -T keycloak /opt/keycloak/bin/kcadm.sh set-password -r smart-territory --username "$user" --new-password "$KC_TEST_PASSWORD"
           done
-          npm install --no-save --package-lock=false --prefix /tmp/kh-browser playwright@1.58.2
-          cp sandbox-login.mjs /tmp/kh-browser/sandbox-login.mjs
+          npm install --no-save --package-lock=false --prefix /tmp/kh-browser playwright@1.58.2 esbuild@0.25.12
+          mkdir -p /tmp/kh-browser/compiled
+          /tmp/kh-browser/node_modules/.bin/esbuild ../../src/lib/actor-registry/identity.server.ts ../../src/lib/actor-registry/sandbox.ts --bundle --platform=node --format=esm --out-extension:.js=.mjs --outdir=/tmp/kh-browser/compiled
+          sed 's@compiled/identity.server.js@compiled/identity.server.mjs@;s@compiled/sandbox.js@compiled/sandbox.mjs@' sandbox-login.mjs > /tmp/kh-browser/sandbox-login.mjs
           /tmp/kh-browser/node_modules/.bin/playwright install --with-deps chromium
           node /tmp/kh-browser/sandbox-login.mjs
       - name: Remove disposable service and data
