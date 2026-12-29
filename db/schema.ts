@@ -1,4 +1,4 @@
-import { integer, jsonb, pgTable, text, index, real } from 'drizzle-orm/pg-core'
+import { integer, jsonb, pgTable, text, index, real, boolean, uuid, timestamp, primaryKey, unique } from 'drizzle-orm/pg-core'
 import type { Geography } from '../src/lib/indicators'
 import type { CapitalId } from '../src/lib/nexus/types'
 
@@ -168,3 +168,34 @@ export const nexusSurveys = pgTable('nexus_surveys', {
   scores: jsonb().$type<Record<string, number | null> & { triggers?: string[] }>().notNull(),
   createdAt: text('created_at').notNull(),
 }, (table) => [index('nexus_surveys_geo').on(table.geographyId)])
+
+export const khWeActor = pgTable('kh_we_actor', {
+  id: text().primaryKey(),
+  identitySubject: text('identity_subject').notNull().unique(),
+  role: text().notNull(),
+  active: boolean().notNull().default(false),
+})
+export const khWeSubmission = pgTable('kh_we_submission', {
+  id: uuid().primaryKey(),
+  ownerId: text('owner_id').notNull().references(() => khWeActor.id),
+  geographyId: text('geography_id').notNull().references(() => cities.id),
+  formKind: text('form_kind').notNull(),
+  period: text().notNull(),
+  requestId: uuid('request_id').notNull(),
+  payload: jsonb().$type<Record<string, unknown>>().notNull(),
+  status: text().notNull().default('draft'),
+  revision: integer().notNull().default(1),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [unique().on(t.ownerId,t.requestId), index('kh_we_submission_geo').on(t.geographyId,t.formKind,t.period)])
+export const khWeScope = pgTable('kh_we_scope', {
+  actorId: text('actor_id').notNull().references(() => khWeActor.id),
+  geographyId: text('geography_id').notNull().references(() => cities.id),
+}, t => [primaryKey({columns:[t.actorId,t.geographyId]})])
+export const khWeRevision = pgTable('kh_we_revision', {
+  submissionId: uuid('submission_id').notNull().references(() => khWeSubmission.id),
+  revision: integer().notNull(),
+  actorId: text('actor_id').notNull().references(() => khWeActor.id),
+  snapshot: jsonb().$type<Record<string, unknown>>().notNull(),
+  createdAt: timestamp('created_at', {withTimezone:true}).notNull().defaultNow(),
+}, t => [primaryKey({columns:[t.submissionId,t.revision]})])
+// SQL migrations remain authoritative for CHECK constraints and RLS.
