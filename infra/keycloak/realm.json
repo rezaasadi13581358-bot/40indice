@@ -1,0 +1,43 @@
+{
+  "realm": "smart-territory",
+  "enabled": true,
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "bruteForceProtected": true,
+  "sslRequired": "external",
+  "roles": {
+    "realm": [
+      {
+        "name": "farmer"
+      },
+      {
+        "name": "facilitator"
+      },
+      {
+        "name": "reviewer"
+      },
+      {
+        "name": "territory-admin"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "kh-we-local",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "redirectUris": [
+        "http://localhost:3000/auth/callback"
+      ],
+      "webOrigins": [
+        "http://localhost:3000"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ]
+}
