@@ -1,0 +1,6 @@
+# KH-WE-01 P0/P1
+Status: static audit partial; additive SQL committed, not applied or tested.
+Reviewed db/schema.ts, db/index.ts, src/lib/atlas.functions.ts, src/lib/nexus.functions.ts, root route, package.json.
+Findings: no explicit identity/ownership guards in reviewed NEXUS handlers; client-supplied calibration and humanApproval; global lesson reads; multi-write save without explicit transaction; check-then-insert races; unbounded arrays; LLM endpoint needs abuse controls. Deployment middleware and DB privileges unverified.
+P1 staging tables are intentionally inaccessible to ordinary roles until trusted identity and scoped policies exist. RLS does not constrain superusers or BYPASSRLS roles. Do not expose endpoints or collect real data yet. City FK is temporary until village registry verified. JSON payload is staging, not validated domain schema. Revision table alone does not enforce audit logging. Drizzle mapping pending.
+Acceptance: isolated PostgreSQL migration, compare existing rows/schema, verify nonprivileged roles deny reads/writes, trusted authentication, role/scope checks, transaction and idempotency tests, audit immutability, restore test, 50-user load test. No production migration or merge until passed.
