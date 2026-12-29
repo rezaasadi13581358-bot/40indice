@@ -13,13 +13,13 @@ export type G08Dependencies = {
 // Explicit actor binding is required; local roles never imply registry grants.
 export function authorizeG08(
   token: string, deps: G08Dependencies, request: G08Request,
-  localActor: Actor | null, record: RecordScope,
+  localActor: Actor | null, record: RecordScope & { id: string; mission: string },
   action: 'read' | 'edit' | 'review',
   binding: { registryActorId: string; localActorId: string } | null,
 ): boolean {
   if (!binding || !localActor || binding.registryActorId !== request.actorId ||
       binding.localActorId !== localActor.id || request.territory !== record.geographyId ||
-      request.resource !== record.ownerId || request.action !== action) return false
+      !record.id || !record.mission || request.mission !== record.mission || request.resource !== record.id || request.action !== action) return false
   return permitsRecord(localActor, record, action) &&
     authorizeSandbox(token, deps.policy, deps.registry, deps.representations, deps.grants, request)
 }
