@@ -1,0 +1,5 @@
+# RC2 security and transaction gate
+RC1 checkpoint: ceb3630ba62c874208ee8b5289d4e53543d70231; CI job 162210673329 passed.
+G06: identity adapter is a contract, not authentication. Choose verified OIDC provider, validate issuer/audience/signature/expiry, use server-side session and trusted actor lookup. Store issuer+subject uniquely. Never trust client roles. Existing NEXUS handlers remain out of acceptance.
+G07: use a single transaction per mutation. Insert with unique(owner_id,request_id); on conflict return existing only if canonical payload and scope match, otherwise conflict. Update with expected revision and authorized scope; zero rows means conflict or denied. Append revision snapshot in same transaction. No direct writes outside service. RLS policies must bind trusted identity and non-BYPASSRLS application role. Do not enable until provider and DB role verified.
+Tests: concurrent same key produces one row; conflicting payload rejected; stale revision rejected; failed audit insert rolls back mutation; cross-scope and inactive actor denied; no production data. G06/G07 remain open until integration tests pass.
