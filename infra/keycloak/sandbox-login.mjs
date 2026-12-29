@@ -1,8 +1,12 @@
 import { chromium } from 'playwright'
+import { createServer } from 'node:http'
 import { randomBytes, createHash } from 'node:crypto'
 const base='http://localhost:8080/realms/smart-territory'
-const browser=await chromium.launch({headless:true})
+const server=createServer((req,res)=>{res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','text/plain');if(new URL(req.url,'http://localhost:3000').pathname!=='/auth/callback'){res.statusCode=404;res.end();return}res.end('Sandbox callback')})
+await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(3000,resolve)})
+let browser
 try {
+ browser=await chromium.launch({headless:true})
  for(const username of ['sandbox-farmer','sandbox-facilitator','sandbox-reviewer','sandbox-admin-role','sandbox-outsider']){
   const password=process.env.KC_TEST_PASSWORD
   if(!password) throw Error('Missing ephemeral test password')
@@ -12,7 +16,6 @@ try {
    const verifier=randomBytes(32).toString('base64url')
    const state=randomBytes(24).toString('base64url')
    const redirect='http://localhost:3000/auth/callback'
-   await page.route(redirect+'**',route=>route.fulfill({body:'callback'}))
    const params=new URLSearchParams({client_id:'kh-we-local',response_type:'code',scope:'openid',redirect_uri:redirect,state,code_challenge_method:'S256',code_challenge:createHash('sha256').update(verifier).digest('base64url')})
    await page.goto(base+'/protocol/openid-connect/auth?'+params)
    await page.locator('#username').fill(username)
@@ -32,4 +35,4 @@ try {
    console.log(username+': login, userinfo, logout passed')
   } finally {await context.close()}
  }
-} finally {await browser.close()}
+} finally {try {await browser?.close()} finally {await new Promise(resolve=>server.close(resolve))}}
