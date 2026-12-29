@@ -1,0 +1,65 @@
+name: KH-WE isolated validation
+on:
+  push:
+    branches: [feature/kh-we-01]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: kh_test
+          POSTGRES_PASSWORD: local_test_only
+          POSTGRES_DB: kh_test
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U kh_test" --health-interval 5s --health-timeout 5s --health-retries 15
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: kh_test
+      PGPASSWORD: local_test_only
+      PGDATABASE: kh_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Apply baseline and compare data
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client
+          while IFS= read -r f; do
+            psql -X -v ON_ERROR_STOP=1 -f "$f"
+          done < <(find netlify/database/migrations -name '*.sql' ! -name '202612290100_kh_we_staging.sql' | sort)
+          pg_dump --data-only --no-owner --no-privileges | sed '/^\\restrict /d; /^\\unrestrict /d' > /tmp/before.sql
+          psql -X -v ON_ERROR_STOP=1 -f netlify/database/migrations/202612290100_kh_we_staging.sql
+          pg_dump --data-only --no-owner --no-privileges --exclude-table='public.kh_we_*' | sed '/^\\restrict /d; /^\\unrestrict /d' > /tmp/after.sql
+          diff -u /tmp/before.sql /tmp/after.sql
+      - name: Verify default denial for ordinary role
+        run: |
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE kh_probe NOLOGIN NOBYPASSRLS;
+          GRANT USAGE ON SCHEMA public TO kh_probe;
+          GRANT SELECT, INSERT ON kh_we_actor TO kh_probe;
+          SET ROLE kh_probe;
+          DO $$ BEGIN
+            IF EXISTS (SELECT 1 FROM kh_we_actor) THEN RAISE EXCEPTION 'unexpected visibility'; END IF;
+            BEGIN
+              INSERT INTO kh_we_actor(id,identity_subject,role) VALUES ('probe','probe','farmer');
+              RAISE EXCEPTION 'unexpected insert success';
+            EXCEPTION WHEN insufficient_privilege THEN NULL;
+            END;
+          END $$;
+          RESET ROLE;
+          SQL
