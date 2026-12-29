@@ -63,3 +63,5 @@ jobs:
           END $$;
           RESET ROLE;
           SQL
+      - name: Run isolated 50-connection probe
+        run: bash scripts/kh-we-concurrency.sh
