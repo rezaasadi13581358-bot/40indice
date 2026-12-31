@@ -1,0 +1,5 @@
+# NM-CORE-003 — integrated transaction candidate
+Based on accepted NM-CORE-002. New isolated schema, no production migration.
+The service loads normalized registry rows and uses the existing ActivityContexts and coordinateG08. Identity is verified using the existing signed-token validator. Registry writes and actions serialize using a shared transaction advisory lock; trigger coverage includes identity, actor, representation, grant, territory, mission, resource and local binding. Global lock intentionally retained for correctness, not scalability.
+The application role is a trusted non-superuser service role, not an end-user SQL role. It can read synthetic records across users; individual authorization is enforced in G08 and context checks, not per-user database RLS. Evidence and receipts permit INSERT/SELECT only for the application; database owner remains trusted. No cryptographic tamper proof or crash recovery claimed.
+This commit is a first implementation slice. Actual Keycloak integration, 50 independently authenticated users, concurrent revocation test and HTTP session wiring are not accepted until tested. No production release.
