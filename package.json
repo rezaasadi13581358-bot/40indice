@@ -28,7 +28,8 @@
     "lucide-react": "1.61.0",
     "react": "19.3.1",
     "react-chartjs-2": "5.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "pg": "8.23.1"
   },
   "devDependencies": {
     "@netlify/vite-plugin-tanstack-start": "1.4.0",
