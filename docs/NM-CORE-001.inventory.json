@@ -1,0 +1,110 @@
+{
+  "id": "NM-CORE-001",
+  "version": "0.1",
+  "baseline": "b5df0793fb5c0ddebfd13ac217b7c23ee70e3544",
+  "tree": "2f022735a45b2060975fa683c9ac1f3ecfe0d8a5",
+  "treeEntries": 353,
+  "blobCount": 298,
+  "sqlMigrations": 79,
+  "scope": "Repository inventory and selected code inspection; not deployed DB or production endpoint audit",
+  "components": [
+    {
+      "id": "IAM",
+      "paths": [
+        "infra/negar-identity/server.ts",
+        "src/lib/actor-registry/g08-contract.server.ts",
+        "docs/SHARED_IDENTITY_AUTHORITY.md"
+      ],
+      "state": "validated_sandbox",
+      "gap": "durable issuer-subject mapping, production session and revocation"
+    },
+    {
+      "id": "CONTEXT",
+      "paths": [
+        "infra/negar-identity/contexts.ts",
+        "infra/negar-identity/context-browser.mjs"
+      ],
+      "state": "validated_sandbox",
+      "gap": "distributed context, UI refresh after revocation"
+    },
+    {
+      "id": "TRANSACTION",
+      "paths": [
+        "src/lib/kh-we/g08-cycle.server.ts",
+        "src/lib/kh-we/transaction.ts",
+        "scripts/kh-we-concurrency.sh"
+      ],
+      "state": "partial",
+      "gap": "durable CAS, atomic evidence, live authority at transaction boundary, actual adapter"
+    },
+    {
+      "id": "ATLAS",
+      "paths": [
+        "db/schema.ts",
+        "src/lib/atlas.functions.ts"
+      ],
+      "state": "partial",
+      "gap": "canonical multiscale registry; city/district crosswalk; actual DB inventory"
+    },
+    {
+      "id": "NEXUS",
+      "paths": [
+        "src/lib/nexus.functions.ts",
+        "src/lib/nexus/index.ts"
+      ],
+      "state": "partial",
+      "gap": "verify all endpoint middleware and deployed exposure; inspected save function has multiple inserts without explicit G08 or transaction"
+    },
+    {
+      "id": "RESEARCH",
+      "paths": [
+        "src/lib/research.functions.ts"
+      ],
+      "state": "partial",
+      "gap": "authorization, quotas, provider budget and source validation before activation"
+    },
+    {
+      "id": "GATEWAY",
+      "paths": [
+        "src/components/negar-gateway/NegarGateway.tsx",
+        "src/components/ham-sarnevesht/HamSarnevesht.tsx"
+      ],
+      "state": "validated_preview",
+      "gap": "operational API and verified user admission"
+    },
+    {
+      "id": "REGISTRIES",
+      "paths": [
+        "db/schema.ts",
+        "docs/SSTI_IAM_01_REGISTRY_AUDIT.md"
+      ],
+      "state": "partial",
+      "gap": "13 declared tables; live schema drift and data mappings unknown"
+    },
+    {
+      "id": "NAB-HAMJIB",
+      "paths": [],
+      "state": "not_verified",
+      "gap": "source artifacts and API contracts not verified in this tree; do not infer absence elsewhere"
+    },
+    {
+      "id": "TWIN-TPE",
+      "paths": [
+        "src/lib/nexus/intervention.ts",
+        "src/lib/nexus/scientific.ts"
+      ],
+      "state": "partial",
+      "gap": "not proof of full digital twin, causal validation or TPE runtime"
+    },
+    {
+      "id": "DEPLOY",
+      "paths": [
+        "netlify.toml",
+        "db/index.ts",
+        "vite.render.config.ts"
+      ],
+      "state": "partial",
+      "gap": "Netlify-specific DB adapter; Render previews static; production hosting and budget unknown"
+    }
+  ]
+}
