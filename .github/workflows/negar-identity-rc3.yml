@@ -1,7 +1,7 @@
-name: NM-GW-002-FIX-01 identity sandbox
+name: NM-GW-003 integrated gateway sandbox
 on:
   push:
-    branches: [sandbox/negar-rc3-fix-01]
+    branches: [sandbox/negar-gw-003]
 permissions:
   contents: read
 jobs:
@@ -75,6 +75,26 @@ jobs:
           )
           run_case /tmp/nm-oidc/baseline.mjs 1
           run_case /tmp/nm-oidc/server.mjs 0
+      - run: pnpm build
+      - run: pnpm exec vite build --config vite.render.config.ts
+      - run: pnpm exec playwright test --config=playwright.gateway.config.ts
+      - run: pnpm exec playwright test --config=playwright.hs.config.ts
+      - name: Build and verify integrated gateway
+        run: |
+          set -euo pipefail
+          pnpm exec vite build --config vite.negar-sandbox.config.ts
+          cp infra/negar-identity/integrated.mjs /tmp/nm-oidc/integrated.mjs
+          NM_GATEWAY=1 node /tmp/nm-oidc/server.mjs &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          ready=0
+          for i in $(seq 1 20); do
+            if curl -fsS http://localhost:3000/ -o /dev/null; then ready=1; break; fi
+            kill -0 "$pid"
+            sleep 1
+          done
+          test "$ready" = 1
+          node /tmp/nm-oidc/integrated.mjs
       - name: Remove disposable identity data
         if: always()
         working-directory: infra/keycloak

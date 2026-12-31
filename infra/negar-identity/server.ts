@@ -1,5 +1,9 @@
 // Loopback-only synthetic OIDC sandbox. Not a production deployment.
 import {createServer,type IncomingMessage,type ServerResponse} from 'node:http'
+import {readFileSync,readdirSync} from 'node:fs'
+import {resolve} from 'node:path'
+import {authorizeG08} from '../../src/lib/actor-registry/g08-contract.server'
+import type {Actor as LocalActor} from '../../src/lib/kh-we/access'
 import {randomBytes,createHash,timingSafeEqual} from 'node:crypto'
 import {verifyAccessToken,authorizeSandbox,identityKey} from '../../src/lib/actor-registry/identity.server'
 import {SandboxRegistry,actors,type Grant,type Representation} from '../../src/lib/actor-registry/sandbox'
@@ -13,6 +17,24 @@ const keys=await fetch(base+'/protocol/openid-connect/certs').then(r=>{if(!r.ok)
 const policy={issuer:base,audience:'kh-api',clientId:client,keys:keys.keys}
 type Pending={state:string;verifier:string;expires:number}
 type Session={access:string;refresh:string;expires:number;csrf:string}
+// The existing synthetic grant is restricted to this specific read-only workspace.
+const localActors:Record<string,LocalActor>={farmer:{id:'local-farmer',role:'farmer',active:true,scopes:['khomein']},facilitator:{id:'local-facilitator',role:'facilitator',active:true,scopes:['khomein']},coop:{id:'local-reviewer',role:'reviewer',active:true,scopes:['khomein']}}
+const record={id:'farm',mission:'water',geographyId:'khomein',ownerId:'local-farmer',status:'draft' as const}
+const deps={policy,registry,representations:reps,grants}
+function workspace(access:string,actorId:string,territory:string,app:string){
+ if(app!=='village'||!Object.hasOwn(localActors,actorId))return false
+ const actor=localActors[actorId]
+ return authorizeG08(access,deps,{actorId,territory,mission:'water',action:'read',resource:'farm'},actor,record,'read',{registryActorId:actorId,localActorId:actor.id})
+}
+const integrated=process.env.NM_GATEWAY==='1'
+const root=resolve(process.cwd(),'dist-negar-sandbox')
+const assets=new Map<string,{body:Buffer;type:string}>()
+if(integrated){
+ const types:Record<string,string>={js:'text/javascript',css:'text/css',woff2:'font/woff2',woff:'font/woff',ttf:'font/ttf'}
+ for(const name of readdirSync(resolve(root,'assets'))){
+  const type=types[name.split('.').pop()||''];if(type&&/^[a-zA-Z0-9._-]+$/.test(name))assets.set('/assets/'+name,{body:readFileSync(resolve(root,'assets',name)),type})
+ }
+}
 const pending=new Map<string,Pending>(),sessions=new Map<string,Session>()
 const sweep=()=>{for(const [k,v] of pending)if(v.expires<=now())pending.delete(k);for(const [k,v] of sessions)if(v.expires<=now())sessions.delete(k)}
 const cookie=(r:IncomingMessage,k:string)=>r.headers.cookie?.split(';').map(x=>x.trim()).find(x=>x.startsWith(k+'='))?.slice(k.length+1)||''
@@ -31,6 +53,25 @@ const server=createServer(async(req,res)=>{
  const sid=cookie(req,'nm_session'),session=sessions.get(sid)
  let identity:ReturnType<typeof verifyAccessToken>|null=null
  if(session){try{identity=verifyAccessToken(session.access,policy)}catch{sessions.delete(sid)}}
+ if(integrated&&method==='GET'&&assets.has(u.pathname)){
+ const asset=assets.get(u.pathname)!;res.writeHead(200,{'Content-Type':asset.type});return res.end(asset.body)
+ }
+ if(integrated&&method==='GET'&&u.pathname==='/'){
+ if(identity)res.setHeader('Referrer-Policy','same-origin')
+ res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+ res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(readFileSync(resolve(root,'index.html')))
+ }
+ if(integrated&&method==='GET'&&u.pathname==='/api/workspace-session'){
+ if(!identity||!session)return json(res,401,{error:'Unauthorized'})
+ const options=Object.keys(localActors).filter(actor=>workspace(session.access,actor,'khomein','village')).map(actor=>({actor,territory:'khomein',app:'village'}))
+ return json(res,200,{synthetic:true,options,csrf:session.csrf})
+ }
+ if(integrated&&method==='GET'&&u.pathname==='/api/workspace'){
+ if(!identity||!session)return json(res,401,{error:'Unauthorized'})
+ const actor=u.searchParams.get('actor')||'',territory=u.searchParams.get('territory')||'',app=u.searchParams.get('app')||''
+ if(!workspace(session.access,actor,territory,app))return json(res,403,{error:'Forbidden'})
+ return json(res,200,{synthetic:true,actor,territory,app,mission:'water',resource:'farm',action:'read'})
+ }
  if(method==='GET'&&u.pathname==='/'){
  if(!identity||!session)return html(res,'<a href="/auth/login">ورود آزمایشی</a>')
  res.setHeader('Referrer-Policy','same-origin')
