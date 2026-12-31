@@ -39,7 +39,7 @@ GRANT USAGE ON SCHEMA nm_tx,nm_registry TO nm_tx_app;
 GRANT SELECT ON nm_registry.identity,nm_registry.actor,nm_registry.representation,nm_registry.authority_grant,nm_registry.territory,nm_registry.mission,nm_registry.resource TO nm_tx_app;
 DO $$ DECLARE t text; BEGIN
  FOREACH t IN ARRAY ARRAY['identity','actor','representation','authority_grant','territory','mission','resource'] LOOP
- EXECUTE format('CREATE POLICY synthetic_service_read ON nm_registry.%I FOR SELECT TO nm_tx_app USING (id LIKE ''synthetic:003:%%'')',t);
+ EXECUTE format('CREATE POLICY synthetic_service_read ON nm_registry.%I FOR SELECT TO nm_tx_app USING (id LIKE ''synthetic:003:%%'' OR id IN (''synthetic:kh-we:khomein'',''water''))',t);
  END LOOP;
 END $$;
 GRANT SELECT ON nm_tx.binding,nm_tx.state,nm_tx.receipt,nm_tx.evidence TO nm_tx_app;
