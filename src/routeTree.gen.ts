@@ -10,11 +10,17 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as HamSarneveshtRouteImport } from './routes/ham-sarnevesht'
 import { Route as NexusRouteImport } from './routes/nexus'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HamSarneveshtRoute = HamSarneveshtRouteImport.update({
+  id: '/ham-sarnevesht',
+  path: '/ham-sarnevesht',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NexusRoute = NexusRouteImport.update({
@@ -25,27 +31,31 @@ const NexusRoute = NexusRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/ham-sarnevesht': typeof HamSarneveshtRoute
   '/nexus': typeof NexusRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/ham-sarnevesht': typeof HamSarneveshtRoute
   '/nexus': typeof NexusRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/ham-sarnevesht': typeof HamSarneveshtRoute
   '/nexus': typeof NexusRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/nexus'
+  fullPaths: '/' | '/ham-sarnevesht' | '/nexus'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/nexus'
-  id: '__root__' | '/' | '/nexus'
+  to: '/' | '/ham-sarnevesht' | '/nexus'
+  id: '__root__' | '/' | '/ham-sarnevesht' | '/nexus'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  HamSarneveshtRoute: typeof HamSarneveshtRoute
   NexusRoute: typeof NexusRoute
 }
 
@@ -56,6 +66,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ham-sarnevesht': {
+      id: '/ham-sarnevesht'
+      path: '/ham-sarnevesht'
+      fullPath: '/ham-sarnevesht'
+      preLoaderRoute: typeof HamSarneveshtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/nexus': {
@@ -70,6 +87,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  HamSarneveshtRoute: HamSarneveshtRoute,
   NexusRoute: NexusRoute,
 }
 export const routeTree = rootRouteImport
