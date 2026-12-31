@@ -1,0 +1,2 @@
+# REN-R02-RC1
+Isolated static UI only. No database, identity, API, Nexus, analytics or production data. Existing Atlas/Nexus links are disabled in preview; default component behavior remains unchanged. Build: pnpm install --frozen-lockfile && pnpm exec vite build --config vite.render.config.ts. Publish dist-render only. No auto deploy. Public preview is not an authenticated sandbox; never enter personal data. Deploy only after CI success and free plan confirmation.
