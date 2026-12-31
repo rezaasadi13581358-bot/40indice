@@ -1,0 +1,31 @@
+name: HS-02 isolated UI validation
+on:
+  push:
+    branches: [feature/ham-sarnevesht-ui]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test --config=playwright.hs.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hs-02-browser-evidence
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
