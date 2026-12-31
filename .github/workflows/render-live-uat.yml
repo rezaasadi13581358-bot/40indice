@@ -1,0 +1,26 @@
+name: Render live UAT
+on:
+  push:
+    branches: [sandbox/render-hs-uat]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test --config=playwright.live.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-uat-evidence
+          path: |
+            playwright-report/
+            test-results/
