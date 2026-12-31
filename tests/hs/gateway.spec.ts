@@ -1,9 +1,16 @@
 import { test, expect } from '@playwright/test'
+test.beforeEach(async ({page})=>{
+  page.on('pageerror',error=>console.error('[HS browser pageerror]',error.message))
+  page.on('console',message=>{if(message.type()==='error')console.error('[HS browser console]',message.text())})
+  page.on('requestfailed',request=>console.error('[HS browser requestfailed]',request.url(),request.failure()?.errorText))
+  page.on('response',response=>{if(response.status()>=400)console.error('[HS browser HTTP]',response.status(),response.url())})
+})
 const names = ['نیاز دارم','می‌توانم','پیشنهاد دارم','همراه می‌شوم','تجربیات من','روایت من']
 for (const width of [360,390,768,1440]) {
   test('layout and navigation '+width, async ({page}, testInfo) => {
     await page.setViewportSize({width,height:900})
     await page.goto('/ham-sarnevesht')
+    await expect(page.locator('main.hs')).toHaveAttribute('data-interactive','ready',{timeout:15000})
     await expect(page.locator('main.hs')).toHaveAttribute('dir','rtl')
     await expect(page.locator('h1')).toBeVisible()
     await expect(page.locator('.hs-grid button')).toHaveCount(6)
@@ -23,6 +30,7 @@ for (const name of names) {
   test('journey '+name, async ({page})=>{
     await page.setViewportSize({width:390,height:844})
     await page.goto('/ham-sarnevesht')
+    await expect(page.locator('main.hs')).toHaveAttribute('data-interactive','ready',{timeout:15000})
     const writes:string[]=[]
     page.on('request',r=>{if(['POST','PUT','PATCH','DELETE'].includes(r.method())) writes.push(r.url())})
     await page.getByRole('button',{name:new RegExp(name)}).click()
@@ -47,6 +55,7 @@ for (const name of names) {
 }
 test('keyboard and cancel',async({page})=>{
   await page.goto('/ham-sarnevesht')
+    await expect(page.locator('main.hs')).toHaveAttribute('data-interactive','ready',{timeout:15000})
   const first=page.locator('.hs-grid button').first()
   await first.focus()
   await expect(first).toBeFocused()
@@ -57,6 +66,7 @@ test('keyboard and cancel',async({page})=>{
 })
 test('draft is not persistent',async({page})=>{
   await page.goto('/ham-sarnevesht')
+    await expect(page.locator('main.hs')).toHaveAttribute('data-interactive','ready',{timeout:15000})
   await page.locator('.hs-grid button').first().click()
   await page.getByLabel('شرح').fill('نمونه آزمایشی')
   await page.getByRole('button',{name:'بازبینی'}).click()
