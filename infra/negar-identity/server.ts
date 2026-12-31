@@ -1,0 +1,79 @@
+// Loopback-only synthetic OIDC sandbox. Not a production deployment.
+import {createServer,type IncomingMessage,type ServerResponse} from 'node:http'
+import {randomBytes,createHash,timingSafeEqual} from 'node:crypto'
+import {verifyAccessToken,authorizeSandbox,identityKey} from '../../src/lib/actor-registry/identity.server'
+import {SandboxRegistry,actors,type Grant,type Representation} from '../../src/lib/actor-registry/sandbox'
+const base='http://localhost:8080/realms/smart-territory', origin='http://localhost:3000', redirect=origin+'/auth/callback', client='kh-we-local'
+const registry=new SandboxRegistry();actors.forEach(a=>registry.add(a))
+const now=()=>Math.floor(Date.now()/1000), random=()=>randomBytes(32).toString('base64url')
+const started=now()
+const reps:Representation[]=[['farmer',1],['facilitator',2],['coop',3]].map(([actor,i])=>({id:'r'+i,actorId:String(actor),identity:identityKey(base,'00000000-0000-4000-8000-00000000000'+i),from:started-60,until:started+3600}))
+const grants:Grant[]=reps.map(r=>({representationId:r.id,territory:'khomein',mission:'water',action:'read',resource:'farm',from:started-60,until:started+3600}))
+const keys=await fetch(base+'/protocol/openid-connect/certs').then(r=>{if(!r.ok)throw Error('JWKS unavailable');return r.json()})
+const policy={issuer:base,audience:'kh-api',clientId:client,keys:keys.keys}
+type Pending={state:string;verifier:string;expires:number}
+type Session={access:string;refresh:string;expires:number;csrf:string}
+const pending=new Map<string,Pending>(),sessions=new Map<string,Session>()
+const sweep=()=>{for(const [k,v] of pending)if(v.expires<=now())pending.delete(k);for(const [k,v] of sessions)if(v.expires<=now())sessions.delete(k)}
+const cookie=(r:IncomingMessage,k:string)=>r.headers.cookie?.split(';').map(x=>x.trim()).find(x=>x.startsWith(k+'='))?.slice(k.length+1)||''
+const setCookie=(k:string,v:string,age:number)=>k+'='+v+'; HttpOnly; SameSite=Lax; Path=/; Max-Age='+age
+const equal=(a:string,b:string)=>a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b))
+const json=(r:ServerResponse,status:number,v:unknown)=>{r.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});r.end(JSON.stringify(v))}
+const move=(r:ServerResponse,url:string,c?:string[])=>{r.writeHead(303,{'Location':url,...(c?{'Set-Cookie':c}:{})});r.end()}
+const html=(r:ServerResponse,s:string)=>{r.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});r.end('<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>نگار من — سندباکس هویت</title><body><h1>نگار من — سندباکس هویت</h1><p>فقط کاربران مصنوعی؛ بدون داده واقعی.</p>'+s+'</body></html>')}
+async function token(form:URLSearchParams){const r=await fetch(base+'/protocol/openid-connect/token',{method:'POST',body:form});if(!r.ok)throw Error('Token exchange failed');return r.json()}
+const server=createServer(async(req,res)=>{
+ res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Content-Security-Policy',"default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+ sweep()
+ try{
+ if(req.headers.host!=='localhost:3000')return json(res,403,{error:'Forbidden host'})
+ const u=new URL(req.url||'/',origin),method=req.method
+ const sid=cookie(req,'nm_session'),session=sessions.get(sid)
+ let identity:ReturnType<typeof verifyAccessToken>|null=null
+ if(session){try{identity=verifyAccessToken(session.access,policy)}catch{sessions.delete(sid)}}
+ if(method==='GET'&&u.pathname==='/'){
+ if(!identity||!session)return html(res,'<a href="/auth/login">ورود آزمایشی</a>')
+ return html(res,'<p>هویت تأیید شد؛ اختیار مستقل بررسی می‌شود.</p><a href="/api/me">میز کار آزمایشی</a><form method="post" action="/auth/logout"><input type="hidden" name="csrf" value="'+session.csrf+'"><button>خروج</button></form>')
+ }
+ if(method==='GET'&&u.pathname==='/auth/login'){
+ if(pending.size>=1000)return json(res,503,{error:'Busy'})
+ const key=random(),state=random(),verifier=random();pending.set(key,{state,verifier,expires:now()+180})
+ const p=new URLSearchParams({client_id:client,response_type:'code',scope:'openid',redirect_uri:redirect,state,code_challenge_method:'S256',code_challenge:createHash('sha256').update(verifier).digest('base64url')})
+ return move(res,base+'/protocol/openid-connect/auth?'+p,[setCookie('nm_pending',key,180)])
+ }
+ if(method==='GET'&&u.pathname==='/auth/callback'){
+ const key=cookie(req,'nm_pending'),p=pending.get(key);pending.delete(key)
+ const state=u.searchParams.get('state')||'',code=u.searchParams.get('code')
+ if(!p||p.expires<=now()||!equal(p.state,state)||!code)return json(res,403,{error:'Invalid callback'})
+ const t=await token(new URLSearchParams({grant_type:'authorization_code',client_id:client,redirect_uri:redirect,code,code_verifier:p.verifier}))
+ verifyAccessToken(t.access_token,policy);if(typeof t.refresh_token!=='string')throw Error('Missing refresh token')
+ if(sessions.size>=1000)return json(res,503,{error:'Busy'})
+ sessions.delete(sid);const next=random();sessions.set(next,{access:t.access_token,refresh:t.refresh_token,expires:now()+180,csrf:random()})
+ return move(res,'/',[setCookie('nm_pending','',0),setCookie('nm_session',next,180)])
+ }
+ if(method==='GET'&&u.pathname==='/api/me'){
+ if(!identity||!session)return json(res,401,{error:'Unauthorized'})
+ const allowed=reps.filter(r=>r.identity===identityKey(identity!.issuer,identity!.subject)).filter(r=>authorizeSandbox(session.access,policy,registry,reps,grants,{actorId:r.actorId,territory:'khomein',mission:'water',action:'read',resource:'farm'})).map(r=>r.actorId)
+ return json(res,200,{synthetic:true,actors:allowed})
+ }
+ if(method==='GET'&&u.pathname==='/api/authorize'){
+ if(!identity||!session)return json(res,401,{error:'Unauthorized'})
+ const q={actorId:u.searchParams.get('actor')||'',territory:u.searchParams.get('territory')||'',mission:u.searchParams.get('mission')||'',action:u.searchParams.get('action')||'',resource:u.searchParams.get('resource')||''}
+ // Only a read-only synthetic authorization probe; never an operational action.
+ const allowed=q.action==='read'&&authorizeSandbox(session.access,policy,registry,reps,grants,q)
+ return json(res,allowed?200:403,{allowed})
+ }
+ if(method==='POST'&&u.pathname==='/auth/logout'){
+ if(!identity||!session)return json(res,401,{error:'Unauthorized'})
+ if(req.headers.origin!==origin)return json(res,403,{error:'Invalid origin'})
+ let body='';for await(const chunk of req){body+=chunk;if(body.length>2048)return json(res,413,{error:'Too large'})}
+ if(!equal(new URLSearchParams(body).get('csrf')||'',session.csrf))return json(res,403,{error:'Invalid CSRF'})
+ sessions.delete(sid);res.setHeader('Set-Cookie',setCookie('nm_session','',0))
+ const result=await fetch(base+'/protocol/openid-connect/logout',{method:'POST',body:new URLSearchParams({client_id:client,refresh_token:session.refresh})})
+ if(!result.ok)return json(res,502,{error:'Local session closed; upstream logout failed'})
+ return move(res,'/')
+ }
+ return json(res,404,{error:'Not found'})
+ }catch{return json(res,403,{error:'Request denied'})}
+})
+server.listen(3000,'127.0.0.1',()=>console.log('Synthetic identity sandbox ready'))
