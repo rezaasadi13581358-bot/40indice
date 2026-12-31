@@ -1,0 +1,2 @@
+# RC4-A
+Cloud transport preview only. Node serves existing React build, health endpoint reports identity/database disabled, API/auth fail closed. Cloud BFF draft adds HTTPS origin, Secure cookie, port and byte-safe CSRF comparison; not wired or accepted. No live data. Next: independent PostgreSQL, OIDC configuration, persistent sessions, integrated HTTPS tests. Use accepted FIX01 transaction baseline; no B1 replacement.
