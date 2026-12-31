@@ -12,7 +12,7 @@ export async function startBff(pool,policy){
  const server=createServer(async(req,res)=>{
  const send=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(value))}
  const move=(url,c)=>{res.writeHead(303,{'Location':url,'Set-Cookie':c});res.end()}
- res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','same-origin');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+ res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','same-origin');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Content-Security-Policy',"default-src 'none'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
  try{
  if(req.headers.host!=='localhost:3000')return send(403,{error:'host'})
  for(const map of [pending,sessions])for(const [k,v] of map)if(v.until<=Date.now())map.delete(k)

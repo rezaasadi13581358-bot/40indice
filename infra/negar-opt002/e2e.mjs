@@ -15,7 +15,7 @@ try{
  const record=prefix+'opt002',geo=old.submission.geographyId
  await admin.query("INSERT INTO nm_registry.resource VALUES($1,$2,'water',true,'{}')",[record,geo])
  await admin.query("INSERT INTO nm_registry.authority_grant SELECT id||':opt002',representation_id,territory_id,mission_id,$1,action,now()-interval '1 hour',now()+interval '1 hour',NULL,issuer_actor_id,evidence_ref FROM nm_registry.authority_grant WHERE resource_id=$2",[record,prefix+'record'])
- const initial={...old,submission:{...old.submission,id:record,status:'draft',revision:1,requestId:randomUUID(),payload:{retained:true}},transitions:[]}
+ const initial={origin:old.origin,submission:{id:record,ownerId:old.submission.ownerId,geographyId:geo,mission:'water',status:'draft',revision:1,requestId:randomUUID(),payload:{retained:true}},transitions:[]}
  await admin.query('INSERT INTO nm_tx.state VALUES($1,1,$2)',[record,JSON.stringify(initial)])
  async function login(i){
  const ctx=await browser.newContext(),page=await ctx.newPage();clients.push(ctx)
@@ -31,6 +31,9 @@ try{
  const users=[]
  for(let i=0;i<50;i+=5)users.push(...await Promise.all(Array.from({length:5},(_,j)=>login(i+j))))
  assert.equal(new Set(users.map(u=>u.info.subject)).size,50)
+ const cookies=await Promise.all(users.map(async u=>(await u.ctx.cookies()).find(c=>c.name==='nm_session')))
+ assert.ok(cookies.every(c=>c?.httpOnly&&c.sameSite==='Lax'));assert.equal(new Set(cookies.map(c=>c.value)).size,50)
+ console.log('OPT-FIX01: 50 distinct authenticated browser sessions and context selections')
  const command=(u,i)=>({actorId:u.option.actor,recordId:record,kind:i===1?'approve':'edit',requestId:randomUUID(),expectedRevision:1,...(i===1?{}:{plan:{synthetic:true,version:'kh-we-water-income-v1',intervention:'cooperative-marketing',sourceRef:'synthetic:opt002',baseline:{netIncomeRialsPerSeason:100000000,netWaterDepletionM3PerSeason:1000},projected:{netIncomeRialsPerSeason:110000000,netWaterDepletionM3PerSeason:950}}})})
  const bodies=users.map((u,i)=>({csrf:u.info.csrf,revision:u.revision,id:u.option.id,command:command(u,i)}))
  assert.equal((await users[0].call('/api/action',bodies[2])).status,403)
