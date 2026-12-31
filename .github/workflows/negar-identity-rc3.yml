@@ -1,7 +1,7 @@
-name: NM-GW-002 identity sandbox
+name: NM-GW-002-FIX-01 identity sandbox
 on:
   push:
-    branches: [sandbox/negar-rc3-identity]
+    branches: [sandbox/negar-rc3-fix-01]
 permissions:
   contents: read
 jobs:
@@ -10,6 +10,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -54,14 +56,25 @@ jobs:
           set -euo pipefail
           /tmp/nm-oidc/node_modules/.bin/esbuild infra/negar-identity/server.ts --bundle --platform=node --format=esm --outfile=/tmp/nm-oidc/server.mjs
           cp infra/negar-identity/browser.mjs /tmp/nm-oidc/browser.mjs
-          node /tmp/nm-oidc/server.mjs > /tmp/nm-server.log 2>&1 &
-          pid=$!
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
-          for i in $(seq 1 20); do
-            if curl -fsS http://localhost:3000/ -o /dev/null; then break; fi
-            sleep 1
-          done
-          node /tmp/nm-oidc/browser.mjs
+          git show 4e71611dfc6ca10287c7b2fd925763b9c9ee9b60:infra/negar-identity/server.ts > infra/negar-identity/baseline.server.ts
+          /tmp/nm-oidc/node_modules/.bin/esbuild infra/negar-identity/baseline.server.ts --bundle --platform=node --format=esm --outfile=/tmp/nm-oidc/baseline.mjs
+          rm infra/negar-identity/baseline.server.ts
+          run_case() (
+            set -euo pipefail
+            node "$1" &
+            pid=$!
+            trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
+            ready=0
+            for i in $(seq 1 20); do
+              if curl -fsS http://localhost:3000/ -o /dev/null; then ready=1; break; fi
+              kill -0 "$pid"
+              sleep 1
+            done
+            test "$ready" = 1
+            NM_BASELINE="$2" node /tmp/nm-oidc/browser.mjs
+          )
+          run_case /tmp/nm-oidc/baseline.mjs 1
+          run_case /tmp/nm-oidc/server.mjs 0
       - name: Remove disposable identity data
         if: always()
         working-directory: infra/keycloak

@@ -17,7 +17,7 @@ const pending=new Map<string,Pending>(),sessions=new Map<string,Session>()
 const sweep=()=>{for(const [k,v] of pending)if(v.expires<=now())pending.delete(k);for(const [k,v] of sessions)if(v.expires<=now())sessions.delete(k)}
 const cookie=(r:IncomingMessage,k:string)=>r.headers.cookie?.split(';').map(x=>x.trim()).find(x=>x.startsWith(k+'='))?.slice(k.length+1)||''
 const setCookie=(k:string,v:string,age:number)=>k+'='+v+'; HttpOnly; SameSite=Lax; Path=/; Max-Age='+age
-const equal=(a:string,b:string)=>a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b))
+const equal=(a:string,b:string)=>{const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)}
 const json=(r:ServerResponse,status:number,v:unknown)=>{r.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});r.end(JSON.stringify(v))}
 const move=(r:ServerResponse,url:string,c?:string[])=>{r.writeHead(303,{'Location':url,...(c?{'Set-Cookie':c}:{})});r.end()}
 const html=(r:ServerResponse,s:string)=>{r.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});r.end('<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>نگار من — سندباکس هویت</title><body><h1>نگار من — سندباکس هویت</h1><p>فقط کاربران مصنوعی؛ بدون داده واقعی.</p>'+s+'</body></html>')}
@@ -33,6 +33,7 @@ const server=createServer(async(req,res)=>{
  if(session){try{identity=verifyAccessToken(session.access,policy)}catch{sessions.delete(sid)}}
  if(method==='GET'&&u.pathname==='/'){
  if(!identity||!session)return html(res,'<a href="/auth/login">ورود آزمایشی</a>')
+ res.setHeader('Referrer-Policy','same-origin')
  return html(res,'<p>هویت تأیید شد؛ اختیار مستقل بررسی می‌شود.</p><a href="/api/me">میز کار آزمایشی</a><form method="post" action="/auth/logout"><input type="hidden" name="csrf" value="'+session.csrf+'"><button>خروج</button></form>')
  }
  if(method==='GET'&&u.pathname==='/auth/login'){
@@ -66,11 +67,18 @@ const server=createServer(async(req,res)=>{
  if(method==='POST'&&u.pathname==='/auth/logout'){
  if(!identity||!session)return json(res,401,{error:'Unauthorized'})
  if(req.headers.origin!==origin)return json(res,403,{error:'Invalid origin'})
+ if(req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin')return json(res,403,{error:'Invalid fetch site'})
  let body='';for await(const chunk of req){body+=chunk;if(body.length>2048)return json(res,413,{error:'Too large'})}
  if(!equal(new URLSearchParams(body).get('csrf')||'',session.csrf))return json(res,403,{error:'Invalid CSRF'})
+ if(sessions.get(sid)!==session)return json(res,401,{error:'Unauthorized'})
  sessions.delete(sid);res.setHeader('Set-Cookie',setCookie('nm_session','',0))
- const result=await fetch(base+'/protocol/openid-connect/logout',{method:'POST',body:new URLSearchParams({client_id:client,refresh_token:session.refresh})})
- if(!result.ok)return json(res,502,{error:'Local session closed; upstream logout failed'})
+ try{
+ const result=await fetch(base+'/protocol/openid-connect/logout',{method:'POST',signal:AbortSignal.timeout(10000),body:new URLSearchParams({client_id:client,refresh_token:session.refresh})})
+ if(!result.ok)throw Error('Upstream logout failed')
+ // The upstream refresh credential must no longer work; never log it.
+ const check=await fetch(base+'/protocol/openid-connect/token',{method:'POST',signal:AbortSignal.timeout(10000),body:new URLSearchParams({grant_type:'refresh_token',client_id:client,refresh_token:session.refresh})})
+ if(check.ok||check.status!==400||(await check.json()).error!=='invalid_grant')throw Error('Upstream revocation not confirmed')
+ }catch{return json(res,502,{error:'Local session closed; upstream logout not confirmed'})}
  return move(res,'/')
  }
  return json(res,404,{error:'Not found'})
