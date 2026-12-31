@@ -1,0 +1,84 @@
+name: NM-CORE-002 normalized registry and RLS sandbox
+on:
+  push:
+    branches: [sandbox/negar-core-002]
+permissions:
+  contents: read
+jobs:
+  transaction:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: nm_core_test
+          POSTGRES_PASSWORD: local_test_only
+          POSTGRES_DB: nm_core_test
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U nm_core_test" --health-interval 5s --health-timeout 5s --health-retries 15
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: nm_core_test
+      PGPASSWORD: local_test_only
+      PGDATABASE: nm_core_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Apply disposable schema
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = localhost && test "$PGDATABASE" = nm_core_test
+          psql -X -v ON_ERROR_STOP=1 -f infra/negar-core/schema.sql
+      - name: Verify G08-C transaction slice
+        run: |
+          set -euo pipefail
+          npm install --no-save --package-lock=false --prefix /tmp/nm-core pg@8.16.3 esbuild@0.25.12
+          mkdir -p /tmp/nm-core/compiled
+          /tmp/nm-core/node_modules/.bin/esbuild src/lib/kh-we/g08-cycle.server.ts src/lib/actor-registry/identity.server.ts src/lib/actor-registry/sandbox.ts --bundle --platform=node --format=esm --out-extension:.js=.mjs --outbase=src/lib --outdir=/tmp/nm-core/build
+          cp /tmp/nm-core/build/kh-we/g08-cycle.server.mjs /tmp/nm-core/compiled/
+          cp /tmp/nm-core/build/actor-registry/*.mjs /tmp/nm-core/compiled/
+          cp infra/negar-core/*.mjs /tmp/nm-core/
+          node /tmp/nm-core/transaction-test.mjs
+      - name: Apply actual legacy DDL and synthetic fixtures
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = localhost && test "$PGDATABASE" = nm_core_test
+          psql -X -v ON_ERROR_STOP=1 -f netlify/database/migrations/20261218170532_create_districts/migration.sql
+          psql -X -v ON_ERROR_STOP=1 -f netlify/database/migrations/20261218205107_add_city_catalog/migration.sql
+          psql -X -v ON_ERROR_STOP=1 -f netlify/database/migrations/202612210300_nexus_schema.sql
+          psql -X -v ON_ERROR_STOP=1 -f netlify/database/migrations/202612210400_nexus_surveys.sql
+          psql -X -v ON_ERROR_STOP=1 -f netlify/database/migrations/202612290100_kh_we_staging.sql
+          psql -X -v ON_ERROR_STOP=1 -f infra/negar-registry/legacy-fixture.sql
+          pg_dump --schema=public --no-owner | sed '/^\\restrict /d; /^\\unrestrict /d' > /tmp/nm-before.sql
+      - name: Apply additive registry migration and test RLS
+        run: |
+          set -euo pipefail
+          for suffix in A B FOREIGN OUTSIDER; do
+            secret=$(openssl rand -hex 24)
+            echo "::add-mask::$secret"
+            export "NM_PASS_$suffix=$secret"
+          done
+          psql -X -v ON_ERROR_STOP=1 -f infra/negar-registry/001-registry.sql
+          psql -X -v ON_ERROR_STOP=1 -v pass_a="$NM_PASS_A" -v pass_b="$NM_PASS_B" -v pass_foreign="$NM_PASS_FOREIGN" -v pass_outsider="$NM_PASS_OUTSIDER" -f infra/negar-registry/seed.sql
+          cp infra/negar-registry/registry-test.mjs /tmp/nm-core/
+          node /tmp/nm-core/registry-test.mjs
+      - name: Verify unchanged legacy schema and fixture data
+        run: |
+          set -euo pipefail
+          pg_dump --schema=public --no-owner | sed '/^\\restrict /d; /^\\unrestrict /d' > /tmp/nm-after.sql
+          diff -u /tmp/nm-before.sql /tmp/nm-after.sql
+          echo "NM-CORE-002: original public schema, ACLs and synthetic data identical"
+      - name: Remove disposable data
+        if: always()
+        run: |
+          test "$PGHOST" = localhost && test "$PGDATABASE" = nm_core_test
+          psql -X -v ON_ERROR_STOP=1 -c 'DROP SCHEMA IF EXISTS nm_registry CASCADE; DROP SCHEMA IF EXISTS nm_core CASCADE'
