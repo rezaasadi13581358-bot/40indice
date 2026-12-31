@@ -4,6 +4,7 @@ import {readFileSync,readdirSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {authorizeG08} from '../../src/lib/actor-registry/g08-contract.server'
 import type {Actor as LocalActor} from '../../src/lib/kh-we/access'
+import {ActivityContexts, type ContextSpec} from './contexts'
 import {randomBytes,createHash,timingSafeEqual} from 'node:crypto'
 import {verifyAccessToken,authorizeSandbox,identityKey} from '../../src/lib/actor-registry/identity.server'
 import {SandboxRegistry,actors,type Grant,type Representation} from '../../src/lib/actor-registry/sandbox'
@@ -16,7 +17,7 @@ const grants:Grant[]=reps.map(r=>({representationId:r.id,territory:'khomein',mis
 const keys=await fetch(base+'/protocol/openid-connect/certs').then(r=>{if(!r.ok)throw Error('JWKS unavailable');return r.json()})
 const policy={issuer:base,audience:'kh-api',clientId:client,keys:keys.keys}
 type Pending={state:string;verifier:string;expires:number}
-type Session={access:string;refresh:string;expires:number;csrf:string}
+type Session={access:string;refresh:string;expires:number;csrf:string;context?:{id:string;revision:number};revision?:number}
 // The existing synthetic grant is restricted to this specific read-only workspace.
 const localActors:Record<string,LocalActor>={farmer:{id:'local-farmer',role:'farmer',active:true,scopes:['khomein']},facilitator:{id:'local-facilitator',role:'facilitator',active:true,scopes:['khomein']},coop:{id:'local-reviewer',role:'reviewer',active:true,scopes:['khomein']}}
 const record={id:'farm',mission:'water',geographyId:'khomein',ownerId:'local-farmer',status:'draft' as const}
@@ -27,6 +28,20 @@ function workspace(access:string,actorId:string,territory:string,app:string){
  return authorizeG08(access,deps,{actorId,territory,mission:'water',action:'read',resource:'farm'},actor,record,'read',{registryActorId:actorId,localActorId:actor.id})
 }
 const integrated=process.env.NM_GATEWAY==='1'
+const dynamic=integrated&&process.env.NM_CONTEXT==='1'
+const specs:ContextSpec[]=[
+ {id:'farm-khomein',actor:'farmer',territory:'khomein',app:'village',mission:'water',resource:'farm',local:localActors.farmer,record},
+ {id:'group-khomein',actor:'group',territory:'khomein',app:'collaboration',mission:'water',resource:'synthetic:group-khomein',local:{id:'local-group',role:'facilitator',active:true,scopes:['khomein']},record:{id:'synthetic:group-khomein',mission:'water',geographyId:'khomein',ownerId:'local-group',status:'draft'}},
+ {id:'group-second',actor:'group',territory:'synthetic:zone-b',app:'collaboration',mission:'water',resource:'synthetic:group-second',local:{id:'local-group',role:'facilitator',active:true,scopes:['synthetic:zone-b']},record:{id:'synthetic:group-second',mission:'water',geographyId:'synthetic:zone-b',ownerId:'local-group',status:'draft'}},
+ ...['facilitator','coop'].map(actor=>({id:actor+'-khomein',actor,territory:'khomein',app:'village',mission:'water',resource:'farm',local:localActors[actor],record}))
+]
+if(dynamic){
+ reps.push({id:'r4',identity:reps[0].identity,actorId:'group',from:started-60,until:started+3600})
+ for(const s of specs.filter(s=>s.actor==='group'))grants.push({representationId:'r4',territory:s.territory,mission:s.mission,resource:s.resource,action:'read',from:started-60,until:started+3600})
+}
+const contexts=new ActivityContexts(specs,deps)
+const control=dynamic?process.env.NM_CONTROL_SECRET:undefined
+if(dynamic&&(!control||control.length<32))throw Error('Missing isolated test control secret')
 const root=resolve(process.cwd(),'dist-negar-sandbox')
 const assets=new Map<string,{body:Buffer;type:string}>()
 if(integrated){
@@ -61,15 +76,54 @@ const server=createServer(async(req,res)=>{
  res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(readFileSync(resolve(root,'index.html')))
  }
+ if(dynamic&&method==='POST'&&u.pathname==='/__test/revoke'){
+ if(!control||!equal(req.headers.authorization||'','Bearer '+control)||req.headers.origin)return json(res,403,{error:'Forbidden'})
+ if(u.searchParams.get('id')!=='group-second')return json(res,403,{error:'Forbidden'})
+ const g=grants.find(g=>g.representationId==='r4'&&g.resource==='synthetic:group-second')
+ if(!g)return json(res,404,{error:'Not found'})
+ g.revoked=true
+ return json(res,200,{synthetic:true,revoked:true})
+ }
+ if(dynamic&&u.pathname==='/api/context'){
+ if(!identity||!session)return json(res,401,{error:'Unauthorized'})
+ if(method==='GET'){
+  const active=session.context&&contexts.allows(session.access,session.context.id)?session.context:null
+  if(!active&&session.context){delete session.context;session.revision=(session.revision||0)+1}
+  return json(res,200,{synthetic:true,options:contexts.options(session.access),active,revision:session.revision||0})
+ }
+ if(method==='POST'){
+  if(req.headers.origin!==origin||(req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin'))return json(res,403,{error:'Forbidden origin'})
+  let body='';for await(const chunk of req){body+=chunk;if(body.length>2048)return json(res,413,{error:'Too large'})}
+  if(sessions.get(sid)!==session||session.expires<=now())return json(res,401,{error:'Unauthorized'})
+  const f=new URLSearchParams(body)
+  if(!equal(f.get('csrf')||'',session.csrf))return json(res,403,{error:'Invalid CSRF'})
+  if(f.get('revision')!==String(session.revision||0))return json(res,409,{error:'Stale context'})
+  const id=f.get('id')||''
+  if(!contexts.allows(session.access,id))return json(res,403,{error:'Forbidden'})
+  session.revision=(session.revision||0)+1;session.context={id,revision:session.revision}
+  return json(res,200,{synthetic:true,active:session.context})
+ }
+ return json(res,405,{error:'Method not allowed'})
+ }
+ if(dynamic&&u.pathname==='/api/context-resource'){
+ if(!identity||!session)return json(res,401,{error:'Unauthorized'})
+ if(method!=='GET')return json(res,405,{error:'Method not allowed'})
+ const active=session.context
+ if(!active||u.searchParams.get('id')!==active.id||u.searchParams.get('revision')!==String(active.revision))return json(res,403,{error:'Inactive context'})
+ const value=contexts.read(session.access,active.id)
+ if(!value){delete session.context;session.revision=(session.revision||0)+1;return json(res,403,{error:'Revoked context'})}
+ return json(res,200,value)
+ }
  if(integrated&&method==='GET'&&u.pathname==='/api/workspace-session'){
  if(!identity||!session)return json(res,401,{error:'Unauthorized'})
+ if(dynamic)return json(res,200,{synthetic:true,options:contexts.options(session.access),csrf:session.csrf,contextMode:true})
  const options=Object.keys(localActors).filter(actor=>workspace(session.access,actor,'khomein','village')).map(actor=>({actor,territory:'khomein',app:'village'}))
  return json(res,200,{synthetic:true,options,csrf:session.csrf})
  }
  if(integrated&&method==='GET'&&u.pathname==='/api/workspace'){
  if(!identity||!session)return json(res,401,{error:'Unauthorized'})
  const actor=u.searchParams.get('actor')||'',territory=u.searchParams.get('territory')||'',app=u.searchParams.get('app')||''
- if(!workspace(session.access,actor,territory,app))return json(res,403,{error:'Forbidden'})
+ if(dynamic||!workspace(session.access,actor,territory,app))return json(res,403,{error:'Forbidden'})
  return json(res,200,{synthetic:true,actor,territory,app,mission:'water',resource:'farm',action:'read'})
  }
  if(method==='GET'&&u.pathname==='/'){
@@ -95,12 +149,14 @@ const server=createServer(async(req,res)=>{
  }
  if(method==='GET'&&u.pathname==='/api/me'){
  if(!identity||!session)return json(res,401,{error:'Unauthorized'})
+ if(dynamic)return json(res,403,{error:'Use context resource'})
  const allowed=reps.filter(r=>r.identity===identityKey(identity!.issuer,identity!.subject)).filter(r=>authorizeSandbox(session.access,policy,registry,reps,grants,{actorId:r.actorId,territory:'khomein',mission:'water',action:'read',resource:'farm'})).map(r=>r.actorId)
  return json(res,200,{synthetic:true,actors:allowed})
  }
  if(method==='GET'&&u.pathname==='/api/authorize'){
  if(!identity||!session)return json(res,401,{error:'Unauthorized'})
  const q={actorId:u.searchParams.get('actor')||'',territory:u.searchParams.get('territory')||'',mission:u.searchParams.get('mission')||'',action:u.searchParams.get('action')||'',resource:u.searchParams.get('resource')||''}
+ if(dynamic)return json(res,403,{error:'Use context resource'})
  // Only a read-only synthetic authorization probe; never an operational action.
  const allowed=q.action==='read'&&authorizeSandbox(session.access,policy,registry,reps,grants,q)
  return json(res,allowed?200:403,{allowed})

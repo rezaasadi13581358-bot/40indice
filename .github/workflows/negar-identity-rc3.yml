@@ -1,7 +1,7 @@
-name: NM-GW-003 integrated gateway sandbox
+name: NM-GW-004 dynamic context sandbox
 on:
   push:
-    branches: [sandbox/negar-gw-003]
+    branches: [sandbox/negar-gw-004]
 permissions:
   contents: read
 jobs:
@@ -95,6 +95,23 @@ jobs:
           done
           test "$ready" = 1
           node /tmp/nm-oidc/integrated.mjs
+      - name: Verify dynamic context and revocation
+        run: |
+          set -euo pipefail
+          export NM_CONTROL_SECRET=$(openssl rand -hex 32)
+          echo "::add-mask::$NM_CONTROL_SECRET"
+          cp infra/negar-identity/context-browser.mjs /tmp/nm-oidc/context-browser.mjs
+          NM_GATEWAY=1 NM_CONTEXT=1 node /tmp/nm-oidc/server.mjs &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          ready=0
+          for i in $(seq 1 20); do
+            if curl -fsS http://localhost:3000/ -o /dev/null; then ready=1; break; fi
+            kill -0 "$pid"
+            sleep 1
+          done
+          test "$ready" = 1
+          node /tmp/nm-oidc/context-browser.mjs
       - name: Remove disposable identity data
         if: always()
         working-directory: infra/keycloak
