@@ -1,0 +1,24 @@
+name: NM-GW-001 isolated validation
+on:
+  push:
+    branches: [sandbox/render-hs-rc2]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm exec vite build --config vite.render.config.ts
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test --config=playwright.gateway.config.ts
+      - run: pnpm exec playwright test --config=playwright.hs.config.ts
