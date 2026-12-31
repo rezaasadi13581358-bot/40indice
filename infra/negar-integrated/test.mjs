@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {randomUUID,randomBytes,createHash} from 'node:crypto'
 import pg from 'pg'
+import {createServer} from 'node:http'
+import {setTimeout as delay} from 'node:timers/promises'
 import {chromium} from 'playwright'
 import {verifyAccessToken,identityKey} from './compiled/identity.server.mjs'
 import {execute} from './service.mjs'
@@ -10,6 +12,23 @@ const policy={issuer,audience:'kh-api',clientId,keys:(await fetch(issuer+'/proto
 const admin=new pg.Pool({max:4}),pool=new pg.Pool({user:'nm_tx_app',password:process.env.NM_TX_PASSWORD,max:55})
 const prefix='synthetic:003:',geo='synthetic:kh-we:khomein',mission=prefix+'water',recordId=prefix+'record'
 const browser=await chromium.launch({headless:true})
+// Test-only actual loopback callback. No token, code or state is logged.
+// Browser navigation is real; the test client exchanges the code itself.
+const pending=new Set()
+const callback=createServer((req,res)=>{
+ const u=new URL(req.url,'http://localhost:3000')
+ if(req.method!=='GET'||u.pathname!=='/auth/callback'||!['localhost:3000','127.0.0.1:3000'].includes(req.headers.host)||!u.searchParams.get('code')||!pending.delete(u.searchParams.get('state'))){res.writeHead(403,{'Cache-Control':'no-store'});res.end('Denied');return}
+ res.writeHead(200,{'Cache-Control':'no-store','Content-Type':'text/plain','Referrer-Policy':'no-referrer'});res.end('Sandbox callback accepted')
+})
+await new Promise((resolve,reject)=>{callback.once('error',reject);callback.listen(3000,'127.0.0.1',resolve)})
+async function waitBlocked(){
+ for(let i=0;i<100;i++){
+ const r=await admin.query("SELECT count(*)::int AS n FROM pg_locks WHERE locktype='advisory' AND classid=0 AND objid=93003 AND objsubid=1 AND NOT granted")
+ if(r.rows[0].n>0)return
+ await delay(50)
+ }
+ throw Error('Expected blocked transaction not observed')
+}
 const identityId=i=>prefix+'identity-'+i,actorId=i=>prefix+'actor-'+i,repId=i=>prefix+'rep-'+i
 const localId=i=>prefix+'local-'+i
 const context=i=>({id:prefix+'context-'+i,actor:actorId(i),resource:recordId,territory:geo,mission:'water'})
@@ -19,11 +38,12 @@ async function login(i){
  try{
  const page=await ctx.newPage(), verifier=randomBytes(32).toString('base64url'),state=randomBytes(32).toString('base64url')
  const p=new URLSearchParams({client_id:clientId,response_type:'code',scope:'openid',redirect_uri:redirect,state,code_challenge_method:'S256',code_challenge:createHash('sha256').update(verifier).digest('base64url')})
- await page.route(redirect+'?**',route=>route.fulfill({status:200,body:'sandbox callback'}))
+ pending.add(state)
  await page.goto(issuer+'/protocol/openid-connect/auth?'+p)
  await page.locator('#username').fill('nm003-'+i);await page.locator('#password').fill(process.env.KC_TEST_PASSWORD)
  await Promise.all([page.waitForURL(redirect+'?**'),page.locator('#kc-login').click()])
- const q=new URL(page.url()).searchParams;assert.equal(q.get('state'),state);assert.ok(q.get('code'))
+ assert.equal(await page.locator('body').innerText(),'Sandbox callback accepted')
+ const q=new URL(page.url()).searchParams;assert.equal(q.get('state'),state);assert.ok(q.get('code'));assert.equal(pending.has(state),false)
  const response=await fetch(issuer+'/protocol/openid-connect/token',{method:'POST',body:new URLSearchParams({grant_type:'authorization_code',client_id:clientId,redirect_uri:redirect,code:q.get('code'),code_verifier:verifier})})
  assert.equal(response.status,200);const token=(await response.json()).access_token
  return {token,identity:verifyAccessToken(token,policy)}
@@ -34,6 +54,8 @@ try{
  // Batch browser authentication to avoid exhausting CI memory.
  for(let i=0;i<50;i+=5)users.push(...await Promise.all(Array.from({length:5},(_,j)=>login(i+j))))
  assert.equal(new Set(users.map(u=>u.identity.subject)).size,50)
+ assert.equal(pending.size,0)
+ assert.equal((await fetch(redirect+'?code=fake&state=fake')).status,403)
  console.log('NM003: 50 independent Keycloak authorization-code/PKCE identities verified')
  await admin.query("INSERT INTO nm_registry.territory VALUES($1,'synthetic',$1,'v1','functional',NULL,NULL,true)",[geo])
  await admin.query("INSERT INTO nm_registry.mission VALUES('water',true) ON CONFLICT DO NOTHING")
@@ -53,30 +75,48 @@ try{
  const run=(i,c,h)=>execute(pool,policy,users[i].token,context(i),c,h)
  const snap=async()=> (await admin.query('SELECT revision,snapshot,(SELECT count(*)::int FROM nm_tx.evidence) AS evidence,(SELECT count(*)::int FROM nm_tx.receipt) AS receipts FROM nm_tx.state WHERE id=$1',[recordId])).rows[0]
  await assert.rejects(run(0,cmd(2,'edit',1)),/Forbidden/)
+ await assert.rejects(execute(pool,policy,users[0].token,{...context(0),territory:'synthetic:wrong'},cmd(0,'edit',1)),/Forbidden/)
+ await assert.rejects(execute(pool,policy,users[0].token,{...context(0),resource:prefix+'unknown'},{...cmd(0,'edit',1),recordId:prefix+'unknown'}),/Forbidden/)
  await assert.rejects(run(0,cmd(0,'edit',1),()=>{throw Error('fault')}),/fault/)
  assert.equal((await snap()).revision,1);assert.equal((await snap()).evidence,0);assert.equal((await snap()).receipts,0)
+ // Temporal boundary: expired and future grants denied, including expiration after state update.
+ const g=repId(4)+':edit'
+ await admin.query("UPDATE nm_registry.authority_grant SET valid_from=now()-interval '2 hours',valid_until=now()-interval '1 hour' WHERE id=$1",[g])
+ await assert.rejects(run(4,cmd(4,'edit',1)),/Forbidden/)
+ await admin.query("UPDATE nm_registry.authority_grant SET valid_from=now()+interval '1 hour',valid_until=now()+interval '2 hours' WHERE id=$1",[g])
+ await assert.rejects(run(4,cmd(4,'edit',1)),/Forbidden/)
+ await admin.query("UPDATE nm_registry.authority_grant SET valid_from=now()-interval '1 hour',valid_until=now()+interval '5 seconds' WHERE id=$1",[g])
+ let reached=false
+ await assert.rejects(run(4,cmd(4,'edit',1),async()=>{reached=true;await delay(6000)}),/Forbidden/)
+ assert.equal(reached,true);assert.equal((await snap()).revision,1);assert.equal((await snap()).receipts,0);assert.equal((await snap()).evidence,0)
+ await admin.query("UPDATE nm_registry.authority_grant SET valid_from=now()-interval '1 hour',valid_until=now()+interval '1 hour' WHERE id=$1",[g])
+ console.log('FIX01-G: expired, future and mid-transaction expiration denied with rollback')
  const requests=users.map((_,i)=>cmd(i,i===1?'approve':'edit',1))
  const race=await Promise.allSettled(requests.map((c,i)=>run(i,c)))
  const winners=race.flatMap((r,i)=>r.status==='fulfilled'?[i]:[])
  assert.equal(winners.length,1);assert.equal((await snap()).revision,2);assert.equal((await snap()).evidence,1)
- assert.equal(race.filter(r=>r.status==='rejected').length,49)
- const w=winners[0];assert.equal((await run(w,requests[w])).replayed,true)
+ const reasons={Conflict:0,Forbidden:0,unexpected:0}
+ for(const r of race)if(r.status==='rejected'){const m=r.reason?.message;if(m==='Conflict'||m==='Forbidden')reasons[m]++;else reasons.unexpected++}
+ assert.deepEqual(reasons,{Conflict:48,Forbidden:1,unexpected:0})
+ console.log('FIX01-D: 1 commit / 48 conflicts / 1 authorization denial / 0 unexpected errors')
+ const w=winners[0];const beforeReplay=await snap();assert.equal((await run(w,requests[w])).replayed,true);assert.deepEqual(await snap(),beforeReplay)
  console.log('NM003: 50 independent identities submitted concurrently, 1 commit / 49 denied or conflicting, replay adds no evidence')
  // Revoke first while the shared lock is held, then ensure action cannot pass after commit.
  const revoker=await admin.connect()
  try{
  await revoker.query('BEGIN');await revoker.query("UPDATE nm_registry.authority_grant SET revoked_at=now() WHERE id=$1",[repId(2)+':edit'])
  const attempt=run(2,cmd(2,'edit',2)).then(()=>false,e=>/Forbidden/.test(String(e)))
- await new Promise(r=>setTimeout(r,100));await revoker.query('COMMIT');assert.equal(await attempt,true)
- }finally{revoker.release()}
+ await waitBlocked();await revoker.query('COMMIT');assert.equal(await attempt,true)
+ }finally{await revoker.query('ROLLBACK');revoker.release()}
  // Action wins lock first: revocation waits until commit, then retry is denied.
  let enter,release;const entered=new Promise(r=>enter=r),hold=new Promise(r=>release=r)
  const action=cmd(3,'edit',2)
  const running=run(3,action,async()=>{enter();await hold})
- await entered
+ await Promise.race([entered,running.then(()=>{throw Error('Action did not reach lock hook')})])
  let revoked=false
  const revoke=admin.query("UPDATE nm_registry.authority_grant SET revoked_at=now() WHERE id=$1",[repId(3)+':edit']).then(()=>{revoked=true})
- await new Promise(r=>setTimeout(r,100));assert.equal(revoked,false);release();await running;await revoke
+ try{await waitBlocked();assert.equal(revoked,false)}finally{release()}
+ await running;await revoke
  await assert.rejects(run(3,action),/Forbidden/)
  console.log('NM003: both revocation/action lock orderings passed')
  await run(0,cmd(0,'submit',3))
@@ -84,7 +124,7 @@ try{
  await run(1,cmd(1,'approve',4))
  const result=await run(0,cmd(0,'simulate',5));assert.equal(result.simulation.decision,'CANDIDATE')
  const end=await snap();assert.equal(end.revision,6);assert.equal(end.evidence,5);assert.equal(end.receipts,5)
- for(const sql of ['UPDATE nm_tx.evidence SET event=event','DELETE FROM nm_tx.evidence','TRUNCATE nm_tx.evidence','UPDATE nm_tx.receipt SET result=result','DELETE FROM nm_tx.receipt','ALTER TABLE nm_tx.evidence DISABLE ROW LEVEL SECURITY'])await assert.rejects(pool.query(sql),e=>e.code==='42501')
+ for(const sql of ['UPDATE nm_tx.evidence SET event=event','DELETE FROM nm_tx.evidence','TRUNCATE nm_tx.evidence','UPDATE nm_tx.receipt SET result=result','DELETE FROM nm_tx.receipt','TRUNCATE nm_tx.receipt','ALTER TABLE nm_tx.evidence DISABLE ROW LEVEL SECURITY'])await assert.rejects(pool.query(sql),e=>e.code==='42501')
  assert.deepEqual(await snap(),end)
  console.log('NM003: independent review, lifecycle, atomic evidence and mutation denial passed')
-}finally{await browser.close();await pool.end();await admin.end()}
+}finally{await browser.close();await new Promise(r=>callback.close(r));await pool.end();await admin.end()}

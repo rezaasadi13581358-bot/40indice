@@ -36,6 +36,8 @@ export async function execute(pool,policy,token,context,command,hook=async()=>{}
  await hook()
  await db.query('INSERT INTO nm_tx.receipt VALUES($1,$2,$3,$4,$5,$6)',[command.recordId,command.requestId,key,hash,JSON.stringify(row.snapshot),JSON.stringify(result)])
  await db.query('INSERT INTO nm_tx.evidence VALUES($1,$2,$3,$4)',[command.recordId,command.requestId,result.evidenceIntent.nextRevision,JSON.stringify(result.evidenceIntent)])
+ // Recheck token and time-bound authority against the same trusted pre-transition state immediately before commit.
+ coordinateG08(token,deps,row.snapshot,command)
  await db.query('COMMIT');return {...result,replayed:false}
  }catch(e){await db.query('ROLLBACK');throw e}finally{db.release()}
 }

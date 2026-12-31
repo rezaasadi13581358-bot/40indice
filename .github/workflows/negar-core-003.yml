@@ -1,7 +1,7 @@
-name: NM-CORE-003 integrated identity and transaction sandbox
+name: NM-CORE-003-FIX-01 callback and transaction acceptance
 on:
   push:
-    branches: [sandbox/negar-core-003]
+    branches: [sandbox/negar-core-003-fix-01]
 permissions:
   contents: read
 jobs:
@@ -110,7 +110,8 @@ jobs:
           npm install --no-save --package-lock=false --prefix /tmp/nm-core pg@8.16.3 esbuild@0.25.12 playwright@1.58.2
           /tmp/nm-core/node_modules/.bin/playwright install --with-deps chromium
           /tmp/nm-core/node_modules/.bin/esbuild infra/negar-identity/contexts.ts --bundle --platform=node --format=esm --outfile=/tmp/nm-core/compiled/contexts.mjs
-          cp infra/negar-integrated/service.mjs infra/negar-integrated/test.mjs /tmp/nm-core/
+          cp infra/negar-integrated/service.mjs infra/negar-integrated/test.mjs infra/negar-integrated/baseline-callback.mjs /tmp/nm-core/
+          node /tmp/nm-core/baseline-callback.mjs
           node /tmp/nm-core/test.mjs
       - name: Remove disposable Keycloak
         if: always()
