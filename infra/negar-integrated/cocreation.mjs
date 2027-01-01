@@ -30,9 +30,13 @@ export async function appendProposal(pool,policy,token,input,hook=async()=>{}){
  if(!input||typeof input.workspace!=='string'||!input.workspace.startsWith('synthetic:003:co:')||
  typeof input.actor!=='string'||!uuid.test(input.id)||!kinds.has(input.kind)||
  !Number.isSafeInteger(input.expectedRevision)||input.expectedRevision<0||
+ (input.mode!==undefined&&!['strict','append-only'].includes(input.mode))||
  !Array.isArray(input.parents)||input.parents.length>32||input.parents.some(x=>typeof x!=='string'||!uuid.test(x))||
  !input.body||Object.getPrototypeOf(input.body)!==Object.prototype)throw Error('Invalid command')
  const c={workspace:input.workspace,actor:input.actor,id:input.id.toLowerCase(),kind:input.kind,operation:input.operation,expectedRevision:input.expectedRevision,parents:input.parents.map(x=>x.toLowerCase()).sort(),body:structuredClone(input.body)}
+ // Opt-in additive mode: immutable proposals, never overwrite existing state.
+ const additive=input.mode==='append-only'
+ if(additive)c.mode='append-only'
  const n=c.parents.length
  if(new Set(c.parents).size!==n||c.parents.includes(c.id)||!((c.operation==='propose'&&n===0)||(['critique','evolve'].includes(c.operation)&&n===1)||(c.operation==='combine'&&n>=2)))throw Error('Invalid lineage')
  const data=canonical(c);if(Buffer.byteLength(data)>65536)throw Error('Payload too large')
@@ -42,19 +46,21 @@ export async function appendProposal(pool,policy,token,input,hook=async()=>{}){
  await db.query('BEGIN')
  await db.query('SELECT pg_advisory_xact_lock_shared(93003)')
  const principal=await authorize(db,policy,token,c.workspace,c.actor,'edit')
+ if(additive&&n)await authorize(db,policy,token,c.workspace,c.actor,'read')
  const w=(await db.query('SELECT revision FROM nm_co.workspace WHERE id=$1 FOR UPDATE',[c.workspace])).rows[0]
  if(!w)throw Error('Forbidden')
  const prior=(await db.query('SELECT revision,principal,command_hash FROM nm_co.proposal WHERE workspace_id=$1 AND id=$2',[c.workspace,c.id])).rows[0]
  if(prior){if(prior.principal!==principal||prior.command_hash!==hash)throw Error('Conflict');await authorize(db,policy,token,c.workspace,c.actor,'edit');await db.query('COMMIT');return {id:c.id,revision:prior.revision,replayed:true}}
- if(w.revision!==c.expectedRevision)throw Error('Conflict')
+ if(additive ? w.revision<c.expectedRevision : w.revision!==c.expectedRevision)throw Error('Conflict')
  if(n){const p=await db.query('SELECT id FROM nm_co.proposal WHERE workspace_id=$1 AND id=ANY($2::uuid[])',[c.workspace,c.parents]);if(p.rowCount!==n)throw Error('Invalid lineage')}
  const rev=w.revision+1
  await db.query('INSERT INTO nm_co.proposal(workspace_id,id,revision,kind,operation,actor_id,principal,body,command_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',[c.workspace,c.id,rev,c.kind,c.operation,c.actor,principal,JSON.stringify(c.body),hash])
  for(const parent of c.parents)await db.query('INSERT INTO nm_co.lineage VALUES($1,$2,$3)',[c.workspace,c.id,parent])
  await hook()
- await db.query('INSERT INTO nm_co.evidence VALUES($1,$2,$3)',[c.workspace,c.id,JSON.stringify({kind:c.kind,operation:c.operation,actor:c.actor,principal,parents:c.parents,revision:rev,commandHash:hash})])
+ await db.query('INSERT INTO nm_co.evidence VALUES($1,$2,$3)',[c.workspace,c.id,JSON.stringify({kind:c.kind,operation:c.operation,actor:c.actor,principal,parents:c.parents,revision:rev,commandHash:hash,...(additive?{mode:c.mode,observedRevision:c.expectedRevision}:{})})])
  await db.query('UPDATE nm_co.workspace SET revision=$2 WHERE id=$1',[c.workspace,rev])
  await authorize(db,policy,token,c.workspace,c.actor,'edit')
+ if(additive&&n)await authorize(db,policy,token,c.workspace,c.actor,'read')
  await db.query('COMMIT');return {id:c.id,revision:rev,replayed:false}
  }catch(e){await db.query('ROLLBACK');throw e}finally{db.release()}
 }
