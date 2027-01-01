@@ -18,7 +18,7 @@ export async function execute(pool,policy,token,context,command,hook=async()=>{}
  const db=await pool.connect()
  try{
  await db.query('BEGIN')
- await db.query('SELECT pg_advisory_xact_lock(93003)')
+ await db.query('SELECT pg_advisory_xact_lock_shared(93003)')
  const {key,identity,deps}=await load(db,policy,token)
  const row=(await db.query('SELECT snapshot FROM nm_tx.state WHERE id=$1 FOR UPDATE',[command.recordId])).rows[0]
  if(!row)throw Error('Forbidden')
