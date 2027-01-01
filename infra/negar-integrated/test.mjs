@@ -73,12 +73,32 @@ try{
  await admin.query('INSERT INTO nm_tx.state VALUES($1,1,$2)',[recordId,JSON.stringify(initial)])
  const role=(await pool.query('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user')).rows[0];assert.equal(role.rolsuper,false);assert.equal(role.rolbypassrls,false)
  const run=(i,c,h)=>execute(pool,policy,users[i].token,context(i),c,h)
- const snap=async()=> (await admin.query('SELECT revision,snapshot,(SELECT count(*)::int FROM nm_tx.evidence) AS evidence,(SELECT count(*)::int FROM nm_tx.receipt) AS receipts FROM nm_tx.state WHERE id=$1',[recordId])).rows[0]
+ const snap=async()=> (await admin.query('SELECT revision,snapshot,(SELECT count(*)::int FROM nm_tx.evidence WHERE record_id=$1) AS evidence,(SELECT count(*)::int FROM nm_tx.receipt WHERE record_id=$1) AS receipts FROM nm_tx.state WHERE id=$1',[recordId])).rows[0]
  await assert.rejects(run(0,cmd(2,'edit',1)),/Forbidden/)
  await assert.rejects(execute(pool,policy,users[0].token,{...context(0),territory:'synthetic:wrong'},cmd(0,'edit',1)),/Forbidden/)
  await assert.rejects(execute(pool,policy,users[0].token,{...context(0),resource:prefix+'unknown'},{...cmd(0,'edit',1),recordId:prefix+'unknown'}),/Forbidden/)
  await assert.rejects(run(0,cmd(0,'edit',1),()=>{throw Error('fault')}),/fault/)
  assert.equal((await snap()).revision,1);assert.equal((await snap()).evidence,0);assert.equal((await snap()).receipts,0)
+ // Independent resources: a held transaction must not block another authorized record.
+ const other=prefix+'record-independent'
+ await admin.query("INSERT INTO nm_registry.resource VALUES($1,$2,'water',true,'{\"synthetic\":true}')",[other,geo])
+ await admin.query("INSERT INTO nm_registry.authority_grant VALUES($1,$2,$3,'water',$4,'edit',now()-interval '1 hour',now()+interval '1 hour',NULL,$5,'synthetic:proof')",[repId(0)+':other:edit',repId(0),geo,other,actorId(0)])
+ await admin.query("INSERT INTO nm_registry.authority_grant VALUES($1,$2,$3,'water',$4,'read',now()-interval '1 hour',now()+interval '1 hour',NULL,$5,'synthetic:proof')",[repId(0)+':other:read',repId(0),geo,other,actorId(0)])
+ await admin.query('INSERT INTO nm_tx.state VALUES($1,1,$2)',[other,JSON.stringify({...initial,submission:{...initial.submission,id:other}})])
+ let enteredResolve,releaseResolve
+ const enteredIndependent=new Promise(r=>enteredResolve=r), holdIndependent=new Promise(r=>releaseResolve=r)
+ const held=run(0,cmd(0,'edit',1),async()=>{enteredResolve();await holdIndependent;throw Error('independent rollback')})
+ const heldOutcome=held.then(()=>false,e=>e.message==='independent rollback')
+ try{
+ await Promise.race([enteredIndependent,heldOutcome.then(()=>{throw Error('Held transaction failed early')}),delay(5000).then(()=>{throw Error('Hook timeout')})])
+ const otherResult=await Promise.race([execute(pool,policy,users[0].token,{...context(0),resource:other},{...cmd(0,'edit',1),recordId:other}),delay(5000).then(()=>{throw Error('Independent resource blocked')})])
+ assert.equal(otherResult.next.submission.revision,2)
+ }finally{releaseResolve();await heldOutcome}
+ assert.equal(await heldOutcome,true)
+ assert.equal((await admin.query('SELECT revision FROM nm_tx.state WHERE id=$1',[recordId])).rows[0].revision,1)
+ assert.equal((await admin.query('SELECT count(*)::int n FROM nm_tx.evidence WHERE record_id=$1',[other])).rows[0].n,1)
+ // Existing regression counters are scoped to the original record.
+ console.log('KB08: independent resource committed while first transaction was held; first rolled back')
  // Temporal boundary: expired and future grants denied, including expiration after state update.
  const g=repId(4)+':edit'
  await admin.query("UPDATE nm_registry.authority_grant SET valid_from=now()-interval '2 hours',valid_until=now()-interval '1 hour' WHERE id=$1",[g])
