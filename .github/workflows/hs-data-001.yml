@@ -1,4 +1,4 @@
-name: HS-DATA-002 isolated PostgreSQL validation
+name: HS-DATA-004 isolated browser and PostgreSQL validation
 on:
   push:
     branches: [sandbox/hs-data-001]
@@ -63,3 +63,21 @@ jobs:
           NETLIFY_DB_URL: postgresql://hs_reader:hs_reader_test_only@127.0.0.1:5432/hs_data_test
           NETLIFY_DB_DRIVER: server
         run: pnpm exec vitest run src/lib/hs-data/read.pg.test.ts
+      - name: Prepare versioned synthetic metadata snapshot
+        run: psql -X -v ON_ERROR_STOP=1 --single-transaction -f infra/hs-data/browser-fixture.sql
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Two independent browser contexts with real SQL
+        env:
+          HS_BROWSER_TEST: '1'
+          HS_SESSION_ONE: fixture-session-one-004-local
+          HS_SESSION_TWO: fixture-session-two-004-local
+          ATLAS_DB_URL: postgresql://hs_reader:hs_reader_test_only@127.0.0.1:5432/hs_data_test
+          NETLIFY_DB_URL: postgresql://hs_reader:hs_reader_test_only@127.0.0.1:5432/hs_data_test
+          NETLIFY_DB_DRIVER: server
+        run: pnpm exec playwright test --config=playwright.hs-data.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hs-data-004-browser-evidence
+          path: test-results/
+          if-no-files-found: ignore
