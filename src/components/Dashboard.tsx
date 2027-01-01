@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { BarChart3, BookOpen, Brain, ChevronDown, Download, FileSpreadsheet, FileJson, Landmark, Map, MapPin, Search, UsersRound, X, Globe, LocateFixed } from 'lucide-react'
 import { capital, SearchPanel } from './SearchPanel'
 import { Overview } from './Overview'
+import { MasRoadmap } from './MasRoadmap'
 import { NexusCard } from './NexusCard'
 import { AraPanel } from './AraPanel'
 import { AtlasMap, palette } from './AtlasMap'
@@ -58,6 +59,7 @@ function GeographyDetails({area,rows}:{area:Area;rows:Row[]}) {
 }
 
 export function Dashboard(){
+  const [showRoadmap,setShowRoadmap]=useState(false)
   const [area,setArea]=useState<Area>({...initial,context:capital})
   const [findings,setFindings]=useState<Findings>({})
   const [status,setStatus]=useState(-1)
@@ -93,11 +95,13 @@ export function Dashboard(){
     }catch{if(request===version.current)setMessage('جست‌وجو انجام نشد. دوباره تلاش کنید.')}
     finally{if(request===version.current)setBusy(false)}
   }
+  if(showRoadmap)return <MasRoadmap onBack={()=>setShowRoadmap(false)}/>
   return <><header><div className="wrap toolbar">
     <a className="brand" href="#atlas"><img src="/favicon.svg" alt=""/>محله‌نما</a>
     <nav>
       <a className="current" href="#atlas"><Map/>اطلس محله‌ها</a>
       <Link to="/nexus"><Brain/>عامل فراشناختی</Link>
+      <button onClick={()=>setShowRoadmap(true)}><Map/>نقشه راه هم‌آفرینی</button>
       <button onClick={()=>showIndicators()}><BarChart3/>تحلیل شاخص‌ها</button>
       <button onClick={()=>guide.current?.showModal()}><BookOpen/>راهنما و منابع</button>
     </nav>
