@@ -4,11 +4,11 @@ CREATE ROLE nm_pilot_owner NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATE
 CREATE ROLE nm_pilot_app LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB;
 GRANT USAGE ON SCHEMA nm_registry TO nm_pilot_app;
 GRANT SELECT ON nm_registry.identity,nm_registry.actor,nm_registry.representation,nm_registry.authority_grant,nm_registry.territory,nm_registry.mission,nm_registry.resource TO nm_pilot_app;
-DO $ DECLARE t text; BEGIN
+DO $pilot_registry$ DECLARE t text; BEGIN
  FOREACH t IN ARRAY ARRAY['identity','actor','representation','authority_grant','territory','mission','resource'] LOOP
  EXECUTE format('CREATE POLICY pilot_service_read ON nm_registry.%I FOR SELECT TO nm_pilot_app USING (id LIKE ''pilot:mas:%%'')',t);
  END LOOP;
-END $;
+END $pilot_registry$;
 CREATE SCHEMA nm_co_pilot AUTHORIZATION nm_pilot_owner;
 REVOKE ALL ON SCHEMA nm_co_pilot FROM PUBLIC;
 CREATE TABLE nm_co_pilot.workspace (
