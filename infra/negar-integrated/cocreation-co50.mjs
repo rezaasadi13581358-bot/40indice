@@ -51,8 +51,9 @@ try{
  assert.equal(new Set(users.map(u=>u.identity.subject)).size,50)
  await admin.query("INSERT INTO nm_registry.territory VALUES($1,'synthetic',$1,'v1','functional',NULL,NULL,true)",[geo])
  await admin.query('INSERT INTO nm_registry.mission VALUES($1,true)',[mission])
+ const fast=prefix+'append-only'
  const spaces=users.map((_,i)=>prefix+'private-'+i)
- for(const w of [workspace,...spaces]){
+ for(const w of [workspace,fast,...spaces]){
  await admin.query("INSERT INTO nm_registry.resource VALUES($1,$2,$3,true,'{}')",[w,geo,mission])
  await admin.query('INSERT INTO nm_co.workspace(id) VALUES($1)',[w])
  }
@@ -60,11 +61,11 @@ try{
  const ident=(await admin.query('SELECT id FROM nm_registry.identity WHERE issuer=$1 AND subject=$2',[u.identity.issuer,u.identity.subject])).rows[0].id
  await admin.query("INSERT INTO nm_registry.actor VALUES($1,'person','synthetic:proof',true)",[actor(i)])
  await admin.query("INSERT INTO nm_registry.representation VALUES($1,$2,$3,now()-interval '1 hour',now()+interval '1 hour',NULL,'synthetic:proof')",[rep(i),ident,actor(i)])
- for(const w of [workspace,spaces[i]])for(const action of ['read','edit'])await admin.query("INSERT INTO nm_registry.authority_grant VALUES($1,$2,$3,$4,$5,$6,now()-interval '1 hour',now()+interval '1 hour',NULL,$7,'synthetic:proof')",[rep(i)+':'+w+':'+action,rep(i),geo,mission,w,action,actor(i)])
+ for(const w of [workspace,fast,spaces[i]])for(const action of ['read','edit'])await admin.query("INSERT INTO nm_registry.authority_grant VALUES($1,$2,$3,$4,$5,$6,now()-interval '1 hour',now()+interval '1 hour',NULL,$7,'synthetic:proof')",[rep(i)+':'+w+':'+action,rep(i),geo,mission,w,action,actor(i)])
  }
- async function write(i,w,revision,id,operation='propose',parents=[]){
+ async function write(i,w,revision,id,operation='propose',parents=[],mode='strict'){
  const start=performance.now()
- const response=await fetch('http://localhost:3000/api/co/proposal',{method:'POST',headers:{Authorization:'Bearer '+users[i].token,'Content-Type':'application/json'},body:JSON.stringify({workspace:w,actor:actor(i),id,kind:'capability',operation,parents,expectedRevision:revision,body:{title:'synthetic:co50:'+i}})})
+ const response=await fetch('http://localhost:3000/api/co/proposal',{method:'POST',headers:{Authorization:'Bearer '+users[i].token,'Content-Type':'application/json'},body:JSON.stringify({workspace:w,actor:actor(i),id,kind:'capability',operation,parents,expectedRevision:revision,mode,body:{title:'synthetic:co50:'+i}})})
  const result=await response.json()
  return {status:response.status,result,ms:performance.now()-start}
  }
@@ -100,6 +101,28 @@ try{
  const counts=(await admin.query('SELECT (SELECT count(*)::int FROM nm_co.proposal WHERE workspace_id=$1) proposals,(SELECT count(*)::int FROM nm_co.lineage WHERE workspace_id=$1) edges,(SELECT count(*)::int FROM nm_co.evidence WHERE workspace_id=$1) evidence',[workspace])).rows[0]
  assert.deepEqual(counts,{proposals:101,edges:52,evidence:101})
  console.log('CO50-SHARED: 50 proposals + 50 cross-critiques + 1 combination; 52 lineage edges; 101 evidence; conflicts='+collisions+' elapsed_ms='+Math.round(performance.now()-sharedStart))
+ // Same workload, same users and database, separate fresh workspace, no client retry.
+ const fastStart=performance.now(),fastIds=users.map(()=>randomUUID())
+ const first=await Promise.all(fastIds.map((id,i)=>write(i,fast,0,id,'propose',[],'append-only')))
+ assert.ok(first.every(x=>x.status===201))
+ const fastCritiques=users.map(()=>randomUUID())
+ const second=await Promise.all(fastCritiques.map((id,i)=>write(i,fast,50,id,'critique',[fastIds[(i+1)%50]],'append-only')))
+ assert.ok(second.every(x=>x.status===201))
+ const combinedId=randomUUID(),third=await write(0,fast,100,combinedId,'combine',[fastIds[0],fastCritiques[1]],'append-only')
+ assert.equal(third.status,201);assert.equal(third.result.revision,101)
+ const fastMs=Math.round(performance.now()-fastStart)
+ const fastCounts=(await admin.query('SELECT (SELECT count(*)::int FROM nm_co.proposal WHERE workspace_id=$1) proposals,(SELECT count(*)::int FROM nm_co.lineage WHERE workspace_id=$1) edges,(SELECT count(*)::int FROM nm_co.evidence WHERE workspace_id=$1) evidence',[fast])).rows[0]
+ assert.deepEqual(fastCounts,counts)
+ const replay=await write(0,fast,100,combinedId,'combine',[fastIds[0],fastCritiques[1]],'append-only')
+ assert.equal(replay.status,200);assert.equal(replay.result.replayed,true)
+ assert.equal((await write(0,fast,102,randomUUID(),'propose',[],'append-only')).status,409)
+ assert.equal((await write(0,fast,101,randomUUID(),'critique',[ids[0]],'append-only')).status,400)
+ await admin.query('UPDATE nm_registry.authority_grant SET revoked_at=now() WHERE id=$1',[rep(1)+':'+fast+':read'])
+ assert.equal((await write(1,fast,101,randomUUID(),'critique',[fastIds[0]],'append-only')).status,403)
+ await admin.query('UPDATE nm_registry.authority_grant SET revoked_at=now() WHERE id=$1',[rep(1)+':'+fast+':edit'])
+ assert.equal((await write(1,fast,101,randomUUID(),'propose',[],'append-only')).status,403)
+ assert.equal((await admin.query('SELECT revision FROM nm_co.workspace WHERE id=$1',[fast])).rows[0].revision,101)
+ console.log('CO50-APPEND: 101/101 contributions; 52 lineage; 101 evidence; workload conflicts=0; elapsed_ms='+fastMs+'; replay, future revision, foreign parent, read/edit revocation PASS')
  await users[1].context.close()
  const recovered=await login(1);await refresh(recovered)
  assert.match(await recovered.page.locator('#root p').first().innerText(),/101 پیشنهاد/)
