@@ -1,4 +1,5 @@
 import {useRef,useState} from 'react'
+import {PossibilitySpacePanel} from './PossibilitySpacePanel'
 import {abbasabadRealization} from '../../lib/hs-data/abbasabad-realization'
 import {analyzeRealization,prepareCollaborationDraft,type Realization} from '../../lib/hs-data/function-realization'
 const stages={C:'ظرفیت',A:'دسترسی',U:'استفاده',E:'تجربه',O:'پیامد'}
@@ -19,12 +20,13 @@ export function RealizationWorkspace(){
  <label>منبع اطلس محله<input type="file" accept=".json" onChange={e=>{reset();setL(e.target.files?.[0]??null)}}/></label>
  <label>کارکرد<select value={f} onChange={e=>{reset();setF(e.target.value)}}><option value="FS-02.1">دسترسی به درمان</option><option value="FS-02.2">پیشگیری</option><option value="FS-02.3">بازتوانی</option></select></label>
  <button disabled={!a||!l} onClick={()=>void load()}>تحلیل تحقق کارکرد</button>{error&&<p role="alert">{error}</p>}
- {result&&<>
+ {result&&data&&<>
  <h3>زنجیره کیفیت تحقق</h3>{result.profile.map(p=><p key={p.stage}>{stages[p.stage]}: {p.value===null?'نامعلوم':p.value}</p>)}
  <h3>سازمان موجود، مطلوب و ممکن</h3><p>سازمان موجود احراز نشده؛ مطلوب نیازمند توافق؛ موارد زیر سرنخ امکان هستند.</p>
  {result.elements.map(n=><p key={n.id}>{n.name} · {n.fieldConfirmed?'تأیید میدانی':'نیازمند بررسی'}</p>)}
  <h3>گلوگاه‌ها</h3><p>خلأ داده با گلوگاه اثبات‌شده یکسان نیست. {result.evidenceGaps.length} مرحله فاقد سنجه معتبر.</p>
  <h3>امکان‌های همکاری</h3>{result.possibilities.map(p=><article key={p.id}><strong>{p.title}</strong><p>{p.mechanism}</p><p>معیار ابطال: {p.falsification}</p><p>توقف: {p.stop}</p><button onClick={()=>download(p.id)}>دریافت پیش‌نویس بررسی هم‌میدان</button></article>)}
+ <PossibilitySpacePanel data={data}/>
  </>}
  </section>
 }
