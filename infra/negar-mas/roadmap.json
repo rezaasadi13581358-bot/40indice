@@ -1,6 +1,6 @@
 {
   "id": "SSTI-MAS-EWS-001",
-  "version": "0.3",
+  "version": "0.4",
   "baseline": "4beeec46424df339a81163d7722d869f34843ace",
   "evidence": {
     "run": 53110634474,
@@ -69,6 +69,16 @@
           "depends": [
             "B2"
           ]
+        },
+        {
+          "id": "B4",
+          "title": "آزمون روش مقایسه عامل‌ها",
+          "state": "verified-sandbox",
+          "depends": [
+            "B1"
+          ],
+          "evidence": "https://github.com/rezaasadi13581358-bot/40indice/actions/runs/53125428034/job/164509877656",
+          "scope": "deterministic fixtures, not real language-model quality"
         }
       ]
     },
@@ -99,12 +109,34 @@
         {
           "id": "C3",
           "title": "نمای تعاملی شواهد نقشه راه",
-          "state": "implemented-unverified",
+          "state": "verified-sandbox",
           "depends": [
             "C1",
             "A2"
           ],
-          "scope": "versioned evidence snapshot, not live GitHub polling or AI chat"
+          "scope": "React and Chromium evidence navigation; two synthetic authenticated users; not public or AI-backed",
+          "evidence": "https://github.com/rezaasadi13581358-bot/40indice/actions/runs/53125428034/job/164509877656"
+        },
+        {
+          "id": "C4",
+          "title": "نشست و حافظه مشترک کاربران",
+          "state": "verified-sandbox",
+          "depends": [
+            "C3",
+            "A2"
+          ],
+          "evidence": "https://github.com/rezaasadi13581358-bot/40indice/actions/runs/53125428034/job/164509877656",
+          "scope": "two synthetic Keycloak users in disposable CI, not field deployment"
+        },
+        {
+          "id": "C5",
+          "title": "استقرار پایدار و دسترسی میدانی",
+          "state": "planned",
+          "depends": [
+            "C4",
+            "B3"
+          ],
+          "scope": "release gate MAS-RELEASE-005; identity, data durability, model and approval remain open"
         }
       ]
     }
@@ -227,5 +259,16 @@
       "regressionPassed": 81,
       "regressionTotal": 81
     }
-  ]
+  ],
+  "sessionEvidence": {
+    "run": 53125428034,
+    "job": 164509877656,
+    "evidence": "https://github.com/rezaasadi13581358-bot/40indice/actions/runs/53125428034/job/164509877656",
+    "authenticatedReactUsers": 2,
+    "appendElapsedMs": 449,
+    "appendConflicts": 0,
+    "regressionPassed": 82,
+    "regressionTotal": 82,
+    "scope": "separate synthetic scenarios; no public release"
+  }
 }
