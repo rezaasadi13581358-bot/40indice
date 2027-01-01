@@ -1,4 +1,5 @@
 import {useState} from 'react'
+import {NetworkResiliencePanel} from './NetworkResiliencePanel'
 import {labFixture,runProgressLab} from '../../lib/hs-data/progress-lab'
 const names:Record<string,string>={normal:'شرایط عادی فرضی','resource-loss':'کاهش منابع و تغییر هزینه همکاری',withdrawal:'خروج داوطلبانه',revocation:'لغو اختیار'}
 export function ProgressLabPanel({candidateId}:{candidateId:string}){
@@ -15,5 +16,6 @@ export function ProgressLabPanel({candidateId}:{candidateId:string}){
  <p>خدمت تکمیل‌شده در هر گام: {s.trace.map(t=>t.served).join('، ')}</p></article>)}
  <p>کمترین افزایش خدمت در چهار سناریو: {r.comparisons[0].worstAdditionalServed} · تصمیم: بدون انتخاب خودکار</p>
  <p>این سنجه‌ها نماینده محدود دسترسی و اختیار انتخاب در مدل‌اند؛ کیفیت زندگی یا عاملیت واقعی را اندازه نمی‌گیرند.</p>
+ <NetworkResiliencePanel/>
  </section>
 }
