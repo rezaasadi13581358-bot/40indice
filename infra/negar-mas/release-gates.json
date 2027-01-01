@@ -1,0 +1,79 @@
+{
+  "id": "MAS-RELEASE-005",
+  "version": "0.1",
+  "baseline": "4077879536040a8470b0241db231cde337cc9768",
+  "sandboxEvidence": {
+    "run": 53125428034,
+    "job": 164509877656,
+    "scope": "disposable CI; 2 authenticated React users; 50 synthetic identities in separate load test; rule-based drafts",
+    "unitTests": {
+      "passed": 82,
+      "total": 82
+    },
+    "link": "https://github.com/rezaasadi13581358-bot/40indice/actions/runs/53125428034/job/164509877656"
+  },
+  "infrastructure": {
+    "observed": "2027-01-01",
+    "service": "negar-man-rc4",
+    "serviceMode": "existing public static preview, auto-deploy off",
+    "database": "negar_rc4_sandbox_db",
+    "databaseExpires": "2027-01-30T20:49:26.854549Z",
+    "identityService": "not found in listed Render workspace"
+  },
+  "gates": [
+    {
+      "id": "R01",
+      "name": "Sandbox end-to-end",
+      "state": "verified",
+      "scope": "synthetic only",
+      "evidence": "https://github.com/rezaasadi13581358-bot/40indice/actions/runs/53125428034/job/164509877656"
+    },
+    {
+      "id": "R02",
+      "name": "Durable production database and tested backup/restore",
+      "state": "blocked",
+      "reason": "free DB expiry; no restore evidence"
+    },
+    {
+      "id": "R03",
+      "name": "Persistent HTTPS identity issuer and authorized pilot roster",
+      "state": "blocked",
+      "reason": "no deployed identity provider confirmed"
+    },
+    {
+      "id": "R04",
+      "name": "Production session and revocation controls",
+      "state": "open",
+      "reason": "loopback host uses in-memory sessions; no secure production cookie lifecycle test"
+    },
+    {
+      "id": "R05",
+      "name": "Non-synthetic scoped migration and data isolation",
+      "state": "open",
+      "reason": "existing transaction schema and handler intentionally synthetic-only"
+    },
+    {
+      "id": "R06",
+      "name": "Actual model provider with data and budget approval",
+      "state": "blocked",
+      "reason": "provider not authorized or configured; fixture only"
+    },
+    {
+      "id": "R07",
+      "name": "Pilot environment smoke and real user authorization",
+      "state": "open"
+    },
+    {
+      "id": "R08",
+      "name": "Rollback and release approval",
+      "state": "open"
+    }
+  ],
+  "policy": {
+    "publicRelease": false,
+    "productionWrites": false,
+    "paidModel": false,
+    "allowSyntheticOnly": true,
+    "rule": "No public or real-user release until all applicable hard gates have verified evidence and scope; model gate may be excluded only for explicitly labeled non-AI pilot."
+  }
+}
