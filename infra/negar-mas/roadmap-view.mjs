@@ -5,7 +5,7 @@ let angle=.4,points=[],nodes=[],registry
 const canvas=el('scene'),ctx=canvas.getContext('2d')
 function draw(){
  ctx.clearRect(0,0,900,500);ctx.fillStyle='#f0f5f9';ctx.fillRect(0,0,900,500)
- points=nodes.map(n=>{const a=n.stream*2*Math.PI/3+angle,z=n.order*85+45,depth=1+Math.sin(a)*.22;return {n,x:450+Math.cos(a)*250/depth,y:445-z/depth,depth}})
+ points=nodes.map(n=>{const a=n.stream*2*Math.PI/3+angle,z=n.order*(340/Math.max(1,...registry.streams.map(s=>s.nodes.length-1)))+45,depth=1+Math.sin(a)*.22;return {n,x:450+Math.cos(a)*250/depth,y:445-z/depth,depth}})
  const by=new Map(points.map(p=>[p.n.id,p]))
  for(const p of points)for(const d of p.n.depends??[]){const q=by.get(d);if(q){ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(p.x,p.y);ctx.strokeStyle='#90a8ba';ctx.lineWidth=2;ctx.stroke()}}
  for(const p of [...points].sort((a,b)=>b.depth-a.depth)){ctx.beginPath();ctx.arc(p.x,p.y,p.n.id===el('node').value?12:8,0,Math.PI*2);ctx.fillStyle=colors[p.n.state]??'#8496a5';ctx.fill();ctx.fillStyle='#163044';ctx.font='15px sans-serif';ctx.textAlign='center';ctx.fillText(p.n.id+' '+p.n.title,p.x,p.y-16)}
