@@ -9,7 +9,7 @@ const browser=await chromium.launch()
 try{
  const page=await browser.newPage({viewport:{width:390,height:844}})
  await page.goto('http://127.0.0.1:'+server.address().port+'/')
- await page.waitForFunction(()=>document.querySelector('#version').textContent.includes('0.3'))
+ await page.waitForFunction(()=>document.querySelector('#version').textContent.includes('0.4'))
  await page.selectOption('#node','A2')
  assert.match(await page.locator('#details').innerText(),/احراز شده/)
  assert.match(await page.locator('#evidence').getAttribute('href'),/53115300297/)
