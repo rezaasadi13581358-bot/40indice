@@ -3,6 +3,7 @@ export const modes=['single','central','peer']
 export async function trial({mode,task,provider,budget=3}){
  if(!modes.includes(mode)||budget!==3||typeof provider!=='function')throw Error('Invalid benchmark')
  const started=performance.now(),history=[],events=[]
+ const publicTask={id:task.id,question:task.question,evidence:task.evidence}
  // All modes receive equal evidence and exactly three call opportunities.
  // Single: same actor; central: coordinator requests critique then synthesizes;
  // Peer: independent knowledge and critique, then creation reads both.
@@ -11,7 +12,7 @@ export async function trial({mode,task,provider,budget=3}){
  const [actor,parents]=plans[i],messages=parents.map(j=>events[j]).filter(e=>e.ok)
  const state=history.filter(e=>e.actor===actor&&e.ok)
  try{
- const output=await provider(structuredClone({actor,phase:i,task,messages,state,maxOutputTokens:256}))
+ const output=await provider(structuredClone({actor,phase:i,task:publicTask,messages,state,maxOutputTokens:256}))
  if(!output||!Array.isArray(output.claims)||output.claims.length>12||output.claims.some(c=>typeof c.id!=='string'||!Array.isArray(c.refs)))throw Error('Invalid output')
  const allowed=new Set(task.evidence.map(e=>e.id))
  if(output.claims.some(c=>!c.refs.length||c.refs.some(r=>!allowed.has(r))))throw Error('Unverified reference')
