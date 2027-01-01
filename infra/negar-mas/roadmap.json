@@ -1,6 +1,6 @@
 {
   "id": "SSTI-MAS-EWS-001",
-  "version": "0.2",
+  "version": "0.3",
   "baseline": "4beeec46424df339a81163d7722d869f34843ace",
   "evidence": {
     "run": 53110634474,
@@ -31,11 +31,12 @@
         {
           "id": "A2",
           "title": "کاهش اصطکاک ثبت مشترک",
-          "state": "implemented-unverified",
+          "state": "verified-sandbox",
           "depends": [
             "A1"
           ],
-          "evidence": "https://github.com/rezaasadi13581358-bot/40indice/commit/86492dc184885e5d0eced7ddef50798c61663b94"
+          "evidence": "https://github.com/rezaasadi13581358-bot/40indice/actions/runs/53115300297/job/164478093639",
+          "scope": "one paired CI trial, 101 immutable contributions; not production"
         }
       ]
     },
@@ -94,6 +95,16 @@
             "C1",
             "A0"
           ]
+        },
+        {
+          "id": "C3",
+          "title": "نمای تعاملی شواهد نقشه راه",
+          "state": "implemented-unverified",
+          "depends": [
+            "C1",
+            "A2"
+          ],
+          "scope": "versioned evidence snapshot, not live GitHub polling or AI chat"
         }
       ]
     }
@@ -164,7 +175,7 @@
       "definition": "regression pass rate",
       "unit": "ratio",
       "value": 1,
-      "evidence": "https://github.com/rezaasadi13581358-bot/40indice/actions/runs/53114786898/job/164476491560",
+      "evidence": "https://github.com/rezaasadi13581358-bot/40indice/actions/runs/53115300297/job/164478093639",
       "scope": "81 existing unit tests only, not total capability coverage"
     },
     {
@@ -192,6 +203,25 @@
       "sharedContributions": 101,
       "sharedElapsedMs": 3844,
       "sharedConflicts": 1248,
+      "lineageEdges": 52,
+      "evidenceRecords": 101,
+      "regressionPassed": 81,
+      "regressionTotal": 81
+    },
+    {
+      "run": 53115300297,
+      "job": 164478093639,
+      "at": "2027-01-01T08:52:39Z",
+      "evidence": "https://github.com/rezaasadi13581358-bot/40indice/actions/runs/53115300297/job/164478093639",
+      "scope": "paired CI trial; strict first, append-only second; order and cache effects possible",
+      "independentCommits": 50,
+      "independentElapsedMs": 322,
+      "independentP95Ms": 311,
+      "sharedContributions": 101,
+      "sharedElapsedMs": 5774,
+      "sharedConflicts": 1250,
+      "appendElapsedMs": 505,
+      "appendConflicts": 0,
       "lineageEdges": 52,
       "evidenceRecords": 101,
       "regressionPassed": 81,
