@@ -58,3 +58,23 @@ export async function appendProposal(pool,policy,token,input,hook=async()=>{}){
  await db.query('COMMIT');return {id:c.id,revision:rev,replayed:false}
  }catch(e){await db.query('ROLLBACK');throw e}finally{db.release()}
 }
+
+/** Bounded consistent graph page. No identity-provider subject or command hash exposed. */
+export async function readGraph(pool,policy,token,input){
+ const {workspace,actor,after=0,limit=100}=input??{}
+ if(typeof workspace!=='string'||!workspace.startsWith('synthetic:003:co:')||typeof actor!=='string'||!Number.isSafeInteger(after)||after<0||!Number.isSafeInteger(limit)||limit<1||limit>200)throw Error('Invalid query')
+ const db=await pool.connect()
+ try{
+ await db.query('BEGIN')
+ await db.query('SELECT pg_advisory_xact_lock_shared(93003)')
+ await authorize(db,policy,token,workspace,actor,'read')
+ const w=(await db.query('SELECT revision FROM nm_co.workspace WHERE id=$1 FOR SHARE',[workspace])).rows[0]
+ if(!w)throw Error('Forbidden')
+ const nodes=(await db.query('SELECT id,revision,kind,operation,actor_id,body,created_at FROM nm_co.proposal WHERE workspace_id=$1 AND revision>$2 ORDER BY revision LIMIT $3',[workspace,after,limit])).rows
+ const edges=(await db.query('SELECT child,parent FROM nm_co.lineage WHERE workspace_id=$1 AND child=ANY($2::uuid[]) ORDER BY child,parent',[workspace,nodes.map(n=>n.id)])).rows
+ await authorize(db,policy,token,workspace,actor,'read')
+ await db.query('COMMIT')
+ const cursor=nodes.at(-1)?.revision??after
+ return {workspace,revision:w.revision,nodes,edges,cursor,hasMore:cursor<w.revision}
+ }catch(e){await db.query('ROLLBACK');throw e}finally{db.release()}
+}
