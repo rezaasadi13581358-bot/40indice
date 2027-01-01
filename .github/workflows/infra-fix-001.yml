@@ -1,0 +1,60 @@
+name: INFRA-FIX-001
+on:
+  push:
+    branches: [sandbox/infra-fix-001]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: tester
+          POSTGRES_PASSWORD: sandbox-only
+          POSTGRES_DB: negar_rc4_sandbox_db
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable && pnpm install --frozen-lockfile
+      - name: Verify readiness and fail closed API
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check infra/negar-cloud/preview.mjs
+          start() {
+            env PORT=18765 DATABASE_URL="$1" EXPECTED_DATABASE_NAME="$2" node infra/negar-cloud/preview.mjs > /tmp/infra-probe.log 2>&1 &
+            PID=$!
+            for i in {1..30}; do curl -fsS localhost:18765/healthz >/dev/null && return; sleep 1; done
+            cat /tmp/infra-probe.log; return 1
+          }
+          stop() { kill "$PID"; wait "$PID" || true; }
+          verify() {
+            test "$(curl -sS -o /tmp/response.json -w '%{http_code}' localhost:18765/readyz)" = "$1"
+            jq -e --arg state "$2" '.databaseProbe == $state' /tmp/response.json
+            echo "PASS readiness $2"
+          }
+          trap 'kill "${PID:-0}" 2>/dev/null || true' EXIT
+          start "" negar_rc4_sandbox_db
+          verify 503 missing
+          stop
+          URL=postgresql://tester:sandbox-only@localhost:5432/negar_rc4_sandbox_db
+          start "$URL" wrong_db
+          verify 503 wrong_database
+          stop
+          start "$URL" negar_rc4_sandbox_db
+          verify 200 connected
+          test "$(curl -sS -o /dev/null -w '%{http_code}' localhost:18765/api/test)" = 503
+          echo "PASS protected API disabled"
+          stop
+          start "postgresql://tester:sandbox-only@localhost:5433/negar_rc4_sandbox_db" negar_rc4_sandbox_db
+          verify 503 unreachable
+          stop
+          trap - EXIT
