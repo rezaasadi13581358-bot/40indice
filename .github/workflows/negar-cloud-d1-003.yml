@@ -1,0 +1,48 @@
+name: RC4 D1.3 atomic migration rehearsal
+on:
+  push:
+    branches: [sandbox/mas-d1-003]
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local_ci_only
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 15
+    env:
+      PGHOST: localhost
+      PGPASSWORD: local_ci_only
+      PGUSER: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create restricted migration account
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -c "CREATE ROLE nm_migrator LOGIN CREATEROLE NOSUPERUSER NOBYPASSRLS PASSWORD 'local_ci_only'"
+          psql -X -v ON_ERROR_STOP=1 -c "CREATE DATABASE nm_d1_rehearsal OWNER nm_migrator"
+      - name: Rehearse actual DDL
+        env:
+          PGUSER: nm_migrator
+          PGDATABASE: nm_d1_rehearsal
+        run: |
+          set -euo pipefail
+          if D1_TEST_FAIL=1 bash infra/negar-cloud/d1-apply.sh; then exit 1; fi
+          psql -X -v ON_ERROR_STOP=1 -c "SELECT 1 / CASE WHEN to_regnamespace('nm_registry') IS NULL AND to_regnamespace('nm_migration') IS NULL AND to_regclass('public.cities') IS NULL AND NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname IN ('nm_reg_owner','nm_reg_client')) THEN 1 ELSE 0 END"
+          bash infra/negar-cloud/d1-apply.sh
+          before=$(psql -X -At -c "SELECT row_to_json(l) FROM nm_migration.ledger l")
+          bash infra/negar-cloud/d1-apply.sh
+          test "$before" = "$(psql -X -At -c "SELECT row_to_json(l) FROM nm_migration.ledger l")"
+          psql -X -v ON_ERROR_STOP=1 -c "CREATE ROLE nm_runtime LOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB NOBYPASSRLS PASSWORD 'local_ci_only'; GRANT nm_reg_client TO nm_runtime"
+          PGUSER=nm_runtime psql -X -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM nm_registry.resource"
+          for sql in "SET ROLE nm_reg_owner" "CREATE ROLE forbidden_role" "DELETE FROM nm_registry.resource" "ALTER TABLE nm_registry.resource DISABLE ROW LEVEL SECURITY" "SELECT * FROM nm_migration.ledger"; do
+            if PGUSER=nm_runtime psql -X -v ON_ERROR_STOP=1 -c "$sql"; then exit 1; fi
+          done
+          psql -X -v ON_ERROR_STOP=1 -c "SELECT 1 / CASE WHEN count(*)=9 AND bool_and(relrowsecurity AND relforcerowsecurity) THEN 1 ELSE 0 END FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='nm_registry' AND c.relkind='r'"
+          psql -X -v ON_ERROR_STOP=1 -c "SELECT 1 / CASE WHEN NOT rolsuper AND rolcreaterole AND NOT rolbypassrls THEN 1 ELSE 0 END FROM pg_roles WHERE rolname=current_user"
+          psql -X -v ON_ERROR_STOP=1 -c "SET ROLE nm_reg_client; SELECT count(*) FROM nm_registry.resource"
+          if psql -X -v ON_ERROR_STOP=1 -c "SET ROLE nm_reg_client; DELETE FROM nm_registry.resource"; then exit 1; fi
