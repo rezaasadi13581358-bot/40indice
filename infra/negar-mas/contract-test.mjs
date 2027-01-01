@@ -17,5 +17,7 @@ const roadmap=JSON.parse(await readFile(new URL('./roadmap.json',import.meta.url
 const nodes=roadmap.streams.flatMap(s=>s.nodes),ids=new Set(nodes.map(n=>n.id))
 assert.equal(ids.size,nodes.length);assert.equal(roadmap.metrics.length,12)
 for(const n of nodes){for(const d of n.depends??[])assert.ok(ids.has(d));if(n.state==='verified-sandbox')assert.ok(n.evidence)}
-assert.ok(roadmap.metrics.every(m=>m.value===null))
+assert.ok(roadmap.metrics.every(m=>m.value===null||typeof m.value==='number'&&m.evidence&&m.scope))
+assert.equal(roadmap.observations[0].sharedConflicts,1248)
+assert.equal(roadmap.metrics.find(m=>m.id==='M11').value,81/81)
 console.log('MAS-EWS: roadmap reference integrity and unmeasured metric disclosure PASS')
