@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: negar-man-rc4
+    runtime: node
+    repo: https://github.com/rezaasadi13581358-bot/40indice
+    branch: sandbox/infra-fix-001
+    plan: free
+    region: frankfurt
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm exec vite build --config vite.render.config.ts
+    startCommand: node infra/negar-cloud/preview.mjs
+    healthCheckPath: /healthz
+    autoDeployTrigger: off
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: negar-rc4-sandbox-db
+          property: connectionString
+      - key: EXPECTED_DATABASE_NAME
+        value: negar_rc4_sandbox_db
