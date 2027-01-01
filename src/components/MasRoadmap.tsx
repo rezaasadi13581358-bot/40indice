@@ -16,7 +16,7 @@ export function MasRoadmap({onBack,sessionEnabled=false}:{onBack:()=>void;sessio
  const active=nodes.find(n=>n.id===selected)??nodes[0]
  const obs=registry.observations.at(-1)!
  const visible=nodes.filter(n=>filter==='all'||String(n.stream)===filter)
- const points=visible.map(n=>{const a=n.stream*2*Math.PI/3+angle,d=1+Math.sin(a)*.19;return {...n,x:450+Math.cos(a)*265/d,y:390-(n.order*75+35)/d,d}})
+ const points=visible.map(n=>{const a=n.stream*2*Math.PI/3+angle,d=1+Math.sin(a)*.19;return {...n,x:450+Math.cos(a)*265/d,y:390-(n.order*(300/Math.max(1,...registry.streams.map(s=>s.nodes.length-1)))+35)/d,d}})
  const by=new Map(points.map(p=>[p.id,p]))
  const link=evidenceLink(active.evidence)
  function choose(id:string){setSelected(id);setAnswer('');setDraft('')}
