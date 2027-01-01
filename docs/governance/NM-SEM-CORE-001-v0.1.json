@@ -1,0 +1,441 @@
+{
+  "id": "NM-SEM-CORE-001",
+  "version": "0.1",
+  "date": "2027-01-01",
+  "status": "reference_recovery_and_proposed_semantic_contract_not_runtime_acceptance",
+  "source": {
+    "file": "SSTI_FS_v05_FA.html",
+    "sha256": "32e33dcae1166006ebc63c486ebf7c4aef248f2957db5853c82ff4ff6571bef1",
+    "additional": [
+      "NegarMan_SystemAtlas_RA_v01_FA.html",
+      "NegarMan_SystemAtlas_RA_v02_Hamjib_FA.html",
+      "aliases.csv",
+      "SSTI_eight_capitals_model_v0_5.html",
+      "SSTI_integrated_reference_v3.html"
+    ]
+  },
+  "extraction": {
+    "tables": 14,
+    "systems": 20,
+    "goals": 7,
+    "chains": 60,
+    "function_system_links": 143,
+    "legacy_governance_houses": 120,
+    "candidate_relations": 1104,
+    "agency_entries": 25,
+    "protection_paths": 36,
+    "checks": "8 local structural assertions passed; not empirical/legal verification; full extracted data retained separately, not uploaded to public repo"
+  },
+  "systems": [
+    {
+      "id": "SSTI-FS20-FS-01",
+      "legacy_id": "FS-01",
+      "namespace": "FS20",
+      "title_v05": "خانواده، جمعیت و نسل",
+      "decision_v05": "بازآفرینی",
+      "proposed_domain_v05": "مراقبت و پیوستگی نسل‌ها",
+      "new_candidate_label": "خانواده، جمعیت و بازتولید نسلی",
+      "rename_status": "candidate_not_applied",
+      "maturity": "unknown"
+    },
+    {
+      "id": "SSTI-FS20-FS-02",
+      "legacy_id": "FS-02",
+      "namespace": "FS20",
+      "title_v05": "سلامت و بهداشت",
+      "decision_v05": "حفظ",
+      "proposed_domain_v05": "سلامت",
+      "new_candidate_label": null,
+      "rename_status": "retain_historical_label",
+      "maturity": "unknown"
+    },
+    {
+      "id": "SSTI-FS20-FS-03",
+      "legacy_id": "FS-03",
+      "namespace": "FS20",
+      "title_v05": "تعلیم، تربیت و مهارت",
+      "decision_v05": "حفظ",
+      "proposed_domain_v05": "یادگیری و مهارت",
+      "new_candidate_label": null,
+      "rename_status": "retain_historical_label",
+      "maturity": "unknown"
+    },
+    {
+      "id": "SSTI-FS20-FS-04",
+      "legacy_id": "FS-04",
+      "namespace": "FS20",
+      "title_v05": "فرهنگ، هویت و معنویت",
+      "decision_v05": "حفظ",
+      "proposed_domain_v05": "فرهنگ، هویت و معنویت",
+      "new_candidate_label": null,
+      "rename_status": "retain_historical_label",
+      "maturity": "unknown"
+    },
+    {
+      "id": "SSTI-FS20-FS-05",
+      "legacy_id": "FS-05",
+      "namespace": "FS20",
+      "title_v05": "مشارکت و سازمان‌یابی اجتماعی",
+      "decision_v05": "بازآفرینی",
+      "proposed_domain_v05": "حیات مدنی و عاملیت جمعی",
+      "new_candidate_label": null,
+      "rename_status": "retain_historical_label",
+      "maturity": "unknown"
+    },
+    {
+      "id": "SSTI-FS20-FS-06",
+      "legacy_id": "FS-06",
+      "namespace": "FS20",
+      "title_v05": "رفاه و تأمین اجتماعی",
+      "decision_v05": "حفظ",
+      "proposed_domain_v05": "حمایت اجتماعی و امنیت معیشت",
+      "new_candidate_label": null,
+      "rename_status": "retain_historical_label",
+      "maturity": "unknown"
+    },
+    {
+      "id": "SSTI-FS20-FS-07",
+      "legacy_id": "FS-07",
+      "namespace": "FS20",
+      "title_v05": "اقتصاد، تولید و تجارت",
+      "decision_v05": "بازآفرینی",
+      "proposed_domain_v05": "تولید، مبادله و اشتغال مولد",
+      "new_candidate_label": "تولید، کار و مبادله",
+      "rename_status": "candidate_not_applied",
+      "maturity": "unknown"
+    },
+    {
+      "id": "SSTI-FS20-FS-08",
+      "legacy_id": "FS-08",
+      "namespace": "FS20",
+      "title_v05": "پول، مالیه، اعتبار و بیمه",
+      "decision_v05": "تفکیک",
+      "proposed_domain_v05": "پرداخت، اعتبار و پوشش ریسک مالی",
+      "new_candidate_label": null,
+      "rename_status": "retain_historical_label",
+      "maturity": "unknown"
+    },
+    {
+      "id": "SSTI-FS20-FS-09",
+      "legacy_id": "FS-09",
+      "namespace": "FS20",
+      "title_v05": "غذا، کشاورزی و تغذیه",
+      "decision_v05": "بازآفرینی",
+      "proposed_domain_v05": "امنیت غذایی و تغذیه",
+      "new_candidate_label": null,
+      "rename_status": "retain_historical_label",
+      "maturity": "unknown"
+    },
+    {
+      "id": "SSTI-FS20-FS-10",
+      "legacy_id": "FS-10",
+      "namespace": "FS20",
+      "title_v05": "علم، فناوری و نوآوری",
+      "decision_v05": "حفظ",
+      "proposed_domain_v05": "علم و نوآوری",
+      "new_candidate_label": null,
+      "rename_status": "retain_historical_label",
+      "maturity": "unknown"
+    },
+    {
+      "id": "SSTI-FS20-FS-11",
+      "legacy_id": "FS-11",
+      "namespace": "FS20",
+      "title_v05": "آب",
+      "decision_v05": "تفکیک",
+      "proposed_domain_v05": "آب و خدمات فاضلاب",
+      "new_candidate_label": null,
+      "rename_status": "retain_historical_label",
+      "maturity": "unknown"
+    },
+    {
+      "id": "SSTI-FS20-FS-12",
+      "legacy_id": "FS-12",
+      "namespace": "FS20",
+      "title_v05": "محیط‌زیست و منابع طبیعی",
+      "decision_v05": "حفظ",
+      "proposed_domain_v05": "پایداری زیست‌بوم و منابع طبیعی",
+      "new_candidate_label": null,
+      "rename_status": "retain_historical_label",
+      "maturity": "unknown"
+    },
+    {
+      "id": "SSTI-FS20-FS-13",
+      "legacy_id": "FS-13",
+      "namespace": "FS20",
+      "title_v05": "انرژی",
+      "decision_v05": "حفظ",
+      "proposed_domain_v05": "خدمات انرژی",
+      "new_candidate_label": null,
+      "rename_status": "retain_historical_label",
+      "maturity": "unknown"
+    },
+    {
+      "id": "SSTI-FS20-FS-14",
+      "legacy_id": "FS-14",
+      "namespace": "FS20",
+      "title_v05": "مسکن، سکونت و آبادانی",
+      "decision_v05": "تفکیک",
+      "proposed_domain_v05": "مسکن و توسعه سکونتگاه",
+      "new_candidate_label": null,
+      "rename_status": "retain_historical_label",
+      "maturity": "unknown"
+    },
+    {
+      "id": "SSTI-FS20-FS-15",
+      "legacy_id": "FS-15",
+      "namespace": "FS20",
+      "title_v05": "حمل‌ونقل و لجستیک",
+      "decision_v05": "حفظ",
+      "proposed_domain_v05": "تحرک و لجستیک",
+      "new_candidate_label": null,
+      "rename_status": "retain_historical_label",
+      "maturity": "unknown"
+    },
+    {
+      "id": "SSTI-FS20-FS-16",
+      "legacy_id": "FS-16",
+      "namespace": "FS20",
+      "title_v05": "ارتباطات و زیرساخت دیجیتال",
+      "decision_v05": "تفکیک",
+      "proposed_domain_v05": "ارتباطات و خدمات داده",
+      "new_candidate_label": null,
+      "rename_status": "retain_historical_label",
+      "maturity": "unknown"
+    },
+    {
+      "id": "SSTI-FS20-FS-17",
+      "legacy_id": "FS-17",
+      "namespace": "FS20",
+      "title_v05": "عدالت قضایی و حقوق عمومی",
+      "decision_v05": "حفظ",
+      "proposed_domain_v05": "عدالت و تضمین حقوق",
+      "new_candidate_label": "حقوق، عدالت و دادگستری",
+      "rename_status": "candidate_not_applied",
+      "maturity": "unknown"
+    },
+    {
+      "id": "SSTI-FS20-FS-18",
+      "legacy_id": "FS-18",
+      "namespace": "FS20",
+      "title_v05": "امنیت، دفاع و مدیریت مخاطرات",
+      "decision_v05": "تفکیک",
+      "proposed_domain_v05": "حفاظت، نظم و پاسخ به بحران",
+      "new_candidate_label": null,
+      "rename_status": "retain_historical_label",
+      "maturity": "unknown"
+    },
+    {
+      "id": "SSTI-FS20-FS-19",
+      "legacy_id": "FS-19",
+      "namespace": "FS20",
+      "title_v05": "حکمرانی عمومی، برنامه و بودجه",
+      "decision_v05": "بازآفرینی",
+      "proposed_domain_v05": "برنامه، بودجه و پاسخ‌گویی عمومی",
+      "new_candidate_label": "حکمرانی و اداره امور عمومی",
+      "rename_status": "candidate_not_applied",
+      "maturity": "unknown"
+    },
+    {
+      "id": "SSTI-FS20-FS-20",
+      "legacy_id": "FS-20",
+      "namespace": "FS20",
+      "title_v05": "روابط خارجی و همکاری بین‌المللی",
+      "decision_v05": "بازآفرینی",
+      "proposed_domain_v05": "روابط و تعهدات خارجی",
+      "new_candidate_label": null,
+      "rename_status": "retain_historical_label",
+      "maturity": "unknown"
+    }
+  ],
+  "goals": [
+    "استمرار و صیانت",
+    "حفظ حیات",
+    "رشد قابلیت‌ها",
+    "شکوفایی و تعالی",
+    "معیشت و رفاه",
+    "همزیستی و عدالت",
+    "استقلال و عاملیت"
+  ],
+  "axes": [
+    {
+      "id": "normative_values_and_goals",
+      "coverage": "required",
+      "implementation": "unknown"
+    },
+    {
+      "id": "life_needs_and_domains",
+      "coverage": "required",
+      "implementation": "unknown"
+    },
+    {
+      "id": "functions_and_functional_systems",
+      "coverage": "required",
+      "implementation": "unknown"
+    },
+    {
+      "id": "spatial_territory_and_scale",
+      "coverage": "required",
+      "implementation": "unknown"
+    },
+    {
+      "id": "institutions_and_agencies",
+      "coverage": "required",
+      "implementation": "unknown"
+    },
+    {
+      "id": "professional_systems_and_jurisdiction",
+      "coverage": "required",
+      "implementation": "unknown"
+    },
+    {
+      "id": "capital_stock_flow_and_conversion",
+      "coverage": "required",
+      "implementation": "unknown"
+    },
+    {
+      "id": "actors_and_agency",
+      "coverage": "required",
+      "implementation": "unknown"
+    },
+    {
+      "id": "structure_fabric_power_and_relations",
+      "coverage": "required",
+      "implementation": "unknown"
+    },
+    {
+      "id": "governance_management_policy_and_action",
+      "coverage": "required",
+      "implementation": "unknown"
+    },
+    {
+      "id": "time_dynamics_and_transformation",
+      "coverage": "required",
+      "implementation": "unknown"
+    },
+    {
+      "id": "knowledge_evidence_models_and_uncertainty",
+      "coverage": "required",
+      "implementation": "unknown"
+    },
+    {
+      "id": "performance_outcomes_and_distribution",
+      "coverage": "required",
+      "implementation": "unknown"
+    }
+  ],
+  "historical_governance_labels": [
+    "محله و روستا",
+    "شهر، دهستان، بخش و شهرستان",
+    "استان",
+    "منطقه عملکردی",
+    "دستگاه",
+    "ملی و فرادستگاهی"
+  ],
+  "spatial_candidate_types": [
+    "national",
+    "province",
+    "county",
+    "district_administrative",
+    "rural_district",
+    "city",
+    "village",
+    "neighborhood",
+    "functional_region",
+    "natural_basin",
+    "cross_border"
+  ],
+  "human_unit_types": [
+    "person",
+    "family",
+    "household",
+    "group",
+    "organization",
+    "society"
+  ],
+  "capitals": [
+    "انسانی",
+    "اجتماعی",
+    "فرهنگی",
+    "نهادی",
+    "اقتصادی",
+    "فناورانه",
+    "طبیعی",
+    "کالبدی"
+  ],
+  "capital_extended_labels_status": "source variants require crosswalk; power is independent mediator, not ninth capital",
+  "contract": {
+    "entity": [
+      "id",
+      "namespace",
+      "kind",
+      "title",
+      "definition",
+      "source_ref",
+      "version",
+      "valid_time",
+      "status",
+      "maturity"
+    ],
+    "relation": [
+      "id",
+      "source_id",
+      "target_id",
+      "type",
+      "direction",
+      "scope",
+      "valid_time",
+      "evidence_ref",
+      "claim_status",
+      "uncertainty"
+    ],
+    "observation": [
+      "id",
+      "subject_id",
+      "indicator_id",
+      "value",
+      "unit",
+      "denominator",
+      "period",
+      "source_ref",
+      "territory_id",
+      "population_scope",
+      "claim_status"
+    ],
+    "authority": "independent identity/actor/representation/grant; semantic links never grant access",
+    "relation_types": [
+      "part_of",
+      "depends_on",
+      "supports",
+      "conflicts_with",
+      "flows_to",
+      "mandated_for",
+      "delivers",
+      "uses_capital",
+      "affects_outcome",
+      "overlaps",
+      "cross_scale",
+      "alternative_to",
+      "transforms"
+    ],
+    "claim_states": [
+      "observed",
+      "estimated",
+      "hypothesis",
+      "scenario",
+      "synthetic",
+      "unknown"
+    ],
+    "open_world": true
+  },
+  "gaps": [
+    "independent completeness challenge based on life needs and functions without viewing existing list",
+    "complete professional registry and legal evidence",
+    "capital ID and label crosswalk",
+    "historical FS09/FS20 namespace separation and source-level version review",
+    "full agency registry and jurisdiction verification",
+    "runtime implementation and cross-scale/cross-system acceptance",
+    "data durability and identity deployment"
+  ],
+  "policy": "no deletion/rename of existing identifiers; no invented canonical IDs outside recovered namespace; no conflation of functional system with ministry, profession, sector, or general mechanism; no production changes"
+}
