@@ -1,4 +1,5 @@
 import {useState} from 'react'
+import {ProgressLabPanel} from './ProgressLabPanel'
 import type {Realization} from '../../lib/hs-data/function-realization'
 import {abbasabadSpace} from '../../lib/hs-data/abbasabad-possibilities'
 const labels={unknown:'وضعیت شواهد فعلی','no-consent':'فرض آزمایشی: عدم رضایت','no-permission':'فرض آزمایشی: فقدان اختیار'} as const
@@ -15,5 +16,6 @@ export function PossibilitySpacePanel({data}:{data:Realization}){
  {candidate&&<><p role="status">{candidate.status==='BLOCKED'?'مسدود در سناریوی آزمون':'نیازمند شواهد و بررسی'}</p>{candidate.choices.map(o=><p key={o.id}>{o.label} · {o.kind==='reuse'?'سرنخ موجود':'پیدایش پیشنهادی'}</p>)}
  <p>قیود حل‌نشده: {candidate.unknowns.length} · موانع: {candidate.blockers.length}</p>
  <p>منابع زمانی: نامعلوم. اختیار واقعی: ارزیابی نشده. اجرا: ممنوع در این نمونه.</p></>}
+ {candidate&&<ProgressLabPanel key={candidate.id} candidateId={candidate.id}/>}
  </section>
 }
