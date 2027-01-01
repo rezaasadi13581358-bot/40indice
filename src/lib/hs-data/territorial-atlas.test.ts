@@ -4,7 +4,7 @@ import {TABLES,type Atlas} from './semantic-atlas'
 function leads(){return Object.keys(PROPOSED_LINKS).map(id=>({id,name:id,kind:'fixture',area:'synthetic',source:'fixture',date:'2027-01-01',status:'در انتظار اعتبارسنجی',lat:null,lon:null,note:'fixture',evidence_level:'fixture',source_urls:[],history:[]}))}
 describe('territorial hypothesis projection',()=>{
  it('preserves 15 leads and 20 explicitly hypothetical links with no observed values',()=>{
-  const a={tables:{[TABLES.functions]:[['شناسه','کد نظام','سنجه پیشنهادی'],...['FS-02.1','FS-02.2','FS-02.3'].map(x=>[x,'FS-02','fixture'])],[TABLES.governance]:[['شناسه جدید'],['FS-02-G1']]}} as Atlas
+  const a:Atlas={id:'NM-SEM-CORE-001',version:'0.1',status:'historical_source_extraction_not_empirical_validation',source:{filename:'fixture',sha256:'a'.repeat(64)},limitations:[],tables:{[TABLES.functions]:[['شناسه','کد نظام','سنجه پیشنهادی'],...['FS-02.1','FS-02.2','FS-02.3'].map(x=>[x,'FS-02','fixture'])],[TABLES.governance]:[['شناسه جدید'],['FS-02-G1']]}}
   const s=territorialSlice(a,parseLeads(leads()))
   expect(s.links).toHaveLength(20);expect(s.links.every(l=>l.status==='PROPOSED_UNTESTED')).toBe(true)
   expect(s.quality.every(q=>q.observedValue===null)).toBe(true)
