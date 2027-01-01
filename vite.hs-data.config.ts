@@ -1,5 +1,6 @@
 import {defineConfig} from 'vite'
 import react from '@vitejs/plugin-react'
+import { encodeSse, sseHeartbeat } from './infra/hs-data/sse-frame'
 export default defineConfig({
  plugins:[react(),{
   name:'hs-data-loopback-fixture',
@@ -23,7 +24,7 @@ export default defineConfig({
      if(closed)return
      res.statusCode=200;res.setHeader('Content-Type','text/event-stream; charset=utf-8')
      res.setHeader('X-Accel-Buffering','no');res.flushHeaders()
-     const emit=(event:string,data:string)=>{if(!closed)res.write('event: '+event+'\\ndata: '+data+'\\n\\n')}
+     const emit=(event:string,data:string)=>{if(!closed)res.write(encodeSse(event,data))}
      emit('snapshot',last)
      let ticks=0
      timer=setInterval(async()=>{
@@ -36,7 +37,7 @@ export default defineConfig({
         cursor=next;ticks=0
         if(fresh!==last){last=fresh;emit('snapshot',fresh)}
        }
-       if(!closed)res.write(': heartbeat\\n\\n')
+       if(!closed)res.write(sseHeartbeat())
       }catch(e){
        emit('denied',JSON.stringify({error:'UNAVAILABLE'}));stop();res.end()
       }finally{busy=false}
