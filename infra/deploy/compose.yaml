@@ -1,0 +1,52 @@
+services:
+  preview:
+    build:
+      context: ../..
+      dockerfile: infra/deploy/Dockerfile
+    ports:
+      - "127.0.0.1:${PREVIEW_PORT:-8088}:8080"
+    restart: unless-stopped
+  app-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: negar
+      POSTGRES_USER: negar_admin
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:?required}
+    volumes:
+      - app-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U negar_admin -d negar"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  identity-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KC_DB_PASSWORD:?required}
+    volumes:
+      - identity-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4.7
+    command: ["start", "--http-enabled=true", "--hostname=${KC_HOSTNAME:?required}", "--proxy-headers=xforwarded"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://identity-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD:?required}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_ADMIN_USER:?required}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:?required}
+    ports:
+      - "127.0.0.1:${KC_PORT:-8089}:8080"
+    depends_on:
+      identity-db:
+        condition: service_healthy
+volumes:
+  app-data:
+  identity-data:

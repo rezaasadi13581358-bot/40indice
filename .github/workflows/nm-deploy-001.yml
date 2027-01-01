@@ -1,0 +1,30 @@
+name: NM-DEPLOY-001 isolated compose smoke
+on:
+  push:
+    branches: [sandbox/nm-deploy-001]
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      APP_DB_PASSWORD: ci-disposable-app-only
+      KC_DB_PASSWORD: ci-disposable-identity-only
+      KC_ADMIN_USER: ci-admin
+      KC_ADMIN_PASSWORD: ci-disposable-admin-only
+      KC_HOSTNAME: http://localhost:8089
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -p nmrc5 -f infra/deploy/compose.yaml config --quiet
+      - run: docker compose -p nmrc5 -f infra/deploy/compose.yaml up -d --build
+      - run: |
+          curl --retry 30 --retry-connrefused --retry-delay 2 --fail http://127.0.0.1:8088/healthz
+          curl --fail http://127.0.0.1:8088/ | grep -q 'script'
+          curl --retry 60 --retry-all-errors --retry-delay 3 --fail http://127.0.0.1:8089/realms/master/.well-known/openid-configuration
+          docker compose -p nmrc5 -f infra/deploy/compose.yaml exec -T app-db psql -U negar_admin -d negar -v ON_ERROR_STOP=1 -c 'CREATE TABLE smoke(id integer PRIMARY KEY); INSERT INTO smoke VALUES(1);'
+          docker compose -p nmrc5 -f infra/deploy/compose.yaml restart app-db
+          docker compose -p nmrc5 -f infra/deploy/compose.yaml exec -T app-db sh -c 'until pg_isready -U negar_admin -d negar; do sleep 1; done'
+          docker compose -p nmrc5 -f infra/deploy/compose.yaml exec -T app-db psql -U negar_admin -d negar -Atc 'SELECT id FROM smoke' | grep -x 1
+      - if: always()
+        run: docker compose -p nmrc5 -f infra/deploy/compose.yaml logs --tail 50
+      - if: always()
+        run: docker compose -p nmrc5 -f infra/deploy/compose.yaml down -v
