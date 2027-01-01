@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {generateKeyPairSync,sign,randomUUID} from 'node:crypto'
 import pg from 'pg'
-import {appendProposal} from './cocreation.mjs'
+import {appendProposal,readGraph} from './cocreation.mjs'
 assert.equal(process.env.PGHOST,'localhost');assert.equal(process.env.PGDATABASE,'nm_core_test')
 const admin=new pg.Pool(),pool=new pg.Pool({user:'nm_tx_app',password:process.env.NM_TX_PASSWORD,max:8})
 const prefix='synthetic:003:co:',geo=prefix+'geo',mission=prefix+'mission',ws=prefix+'workspace',other=prefix+'other',actor=prefix+'actor',rep=prefix+'rep',identity=prefix+'identity'
@@ -41,6 +41,19 @@ try{
  const outcomes=await Promise.allSettled(Array.from({length:8},()=>run(cmd(10))))
  assert.equal(outcomes.filter(x=>x.status==='fulfilled').length,1)
  assert.equal(outcomes.filter(x=>x.status==='rejected'&&x.reason.message==='Conflict').length,7)
+ const query={workspace:ws,actor}
+ await assert.rejects(readGraph(pool,policy,valid,query),/Forbidden/)
+ await admin.query("INSERT INTO nm_registry.authority_grant VALUES($1,$2,$3,$4,$5,'read',now()-interval '1 hour',now()+interval '1 hour',NULL,$6,'synthetic:proof')",[ws+':read',rep,geo,mission,ws,actor])
+ await assert.rejects(readGraph(pool,policy,outsider,query),/Forbidden/)
+ await assert.rejects(readGraph(pool,policy,valid,{...query,workspace:other}),/Forbidden/)
+ const page=await readGraph(pool,policy,valid,{...query,limit:5})
+ assert.equal(page.nodes.length,5);assert.equal(page.hasMore,true);assert.equal(page.revision,11)
+ const second=await readGraph(pool,policy,valid,{...query,after:page.cursor})
+ assert.equal(second.nodes.length,6);assert.equal(second.hasMore,false);assert.equal(second.edges.length,4)
+ assert.ok([...page.nodes,...second.nodes].every(n=>!('principal' in n)&&!('command_hash' in n)))
+ await admin.query('UPDATE nm_registry.authority_grant SET revoked_at=now() WHERE id=$1',[ws+':read'])
+ await assert.rejects(readGraph(pool,policy,valid,query),/Forbidden/)
+ console.log('KB08-GRAPH: explicit read grant, workspace isolation, cursor, lineage and revocation PASS')
  await admin.query('UPDATE nm_registry.authority_grant SET revoked_at=now() WHERE id=$1',[ws+':edit'])
  await assert.rejects(run(combined),/Forbidden/)
  await assert.rejects(run(cmd(11)),/Forbidden/)
