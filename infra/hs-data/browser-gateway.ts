@@ -37,3 +37,9 @@ export async function browserRead(session:string|undefined,input:unknown){
  if(!sub)throw Error('DENIED')
  return loadAuthorizedExplore(token(sub),input,{loadAuthority:async()=>authority(),loadMetadata:metadata,read:readExploreSlice})
 }
+
+ // Durable event cursor is server-internal; never returned to browser. Only synthetic fixture.
+export function browserEventCursor():string{
+ guard()
+ return execFileSync('psql',['-X','-At','-v','ON_ERROR_STOP=1','-c','SELECT coalesce(max(id),0) FROM hs_fixture.change_outbox'],{encoding:'utf8',timeout:5000,env:{...process.env,PGUSER:'hs_reader',PGPASSWORD:'hs_reader_test_only'}}).trim()
+}

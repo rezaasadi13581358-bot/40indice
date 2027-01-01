@@ -1,4 +1,4 @@
-name: HS-DATA-004 isolated browser and PostgreSQL validation
+name: HS-DATA-005 isolated event-driven browser validation
 on:
   push:
     branches: [sandbox/hs-data-001]
@@ -78,6 +78,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: hs-data-004-browser-evidence
+          name: hs-data-005-browser-evidence
           path: test-results/
           if-no-files-found: ignore
