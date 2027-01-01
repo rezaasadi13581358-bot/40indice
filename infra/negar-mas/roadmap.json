@@ -1,6 +1,6 @@
 {
   "id": "SSTI-MAS-EWS-001",
-  "version": "0.1",
+  "version": "0.2",
   "baseline": "4beeec46424df339a81163d7722d869f34843ace",
   "evidence": {
     "run": 53110634474,
@@ -21,10 +21,21 @@
         {
           "id": "A1",
           "title": "۵۰ عامل هم‌آفرین",
-          "state": "planned",
+          "state": "verified-sandbox",
           "depends": [
             "A0"
-          ]
+          ],
+          "evidence": "https://github.com/rezaasadi13581358-bot/40indice/actions/runs/53114786898/job/164476491560",
+          "scope": "50 authenticated synthetic users, not autonomous AI"
+        },
+        {
+          "id": "A2",
+          "title": "کاهش اصطکاک ثبت مشترک",
+          "state": "implemented-unverified",
+          "depends": [
+            "A1"
+          ],
+          "evidence": "https://github.com/rezaasadi13581358-bot/40indice/commit/86492dc184885e5d0eced7ddef50798c61663b94"
         }
       ]
     },
@@ -35,10 +46,12 @@
         {
           "id": "B1",
           "title": "قرارداد استقلال عامل",
-          "state": "planned",
+          "state": "verified-sandbox",
           "depends": [
             "A0"
-          ]
+          ],
+          "evidence": "https://github.com/rezaasadi13581358-bot/40indice/actions/runs/53114786898/job/164476491560",
+          "scope": "deterministic provider contract only, not autonomous AI"
         },
         {
           "id": "B2",
@@ -150,7 +163,9 @@
       "id": "M11",
       "definition": "regression pass rate",
       "unit": "ratio",
-      "value": null
+      "value": 1,
+      "evidence": "https://github.com/rezaasadi13581358-bot/40indice/actions/runs/53114786898/job/164476491560",
+      "scope": "81 existing unit tests only, not total capability coverage"
     },
     {
       "id": "M12",
@@ -163,5 +178,24 @@
     "noPaidProvider": true,
     "noProductionWrites": true,
     "acceptance": "Evidence required; unknown is not zero; no fabricated velocity; compare equal budgets and retain failures."
-  }
+  },
+  "observations": [
+    {
+      "run": 53114786898,
+      "job": 164476491560,
+      "at": "2027-01-01T08:46:58Z",
+      "evidence": "https://github.com/rezaasadi13581358-bot/40indice/actions/runs/53114786898/job/164476491560",
+      "scope": "single disposable CI measurement, strict mode with bounded retries",
+      "independentCommits": 50,
+      "independentElapsedMs": 222,
+      "independentP95Ms": 215,
+      "sharedContributions": 101,
+      "sharedElapsedMs": 3844,
+      "sharedConflicts": 1248,
+      "lineageEdges": 52,
+      "evidenceRecords": 101,
+      "regressionPassed": 81,
+      "regressionTotal": 81
+    }
+  ]
 }
