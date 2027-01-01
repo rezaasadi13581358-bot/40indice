@@ -47,9 +47,9 @@ export async function loadAuthorizedExplore(token:string,input:unknown,deps:Gate
   // Snapshot contains only explicitly reviewed, displayable definitions. No invented scientific definitions.
   const result=await deps.read(q,scope,m.definitions)
   // Fail closed when authority or metadata changes while reading. Not a distributed atomic guarantee.
+  const current=await deps.loadMetadata()
   const latest=await deps.loadAuthority()
   const checked=scopeFor(token,r,latest)
-  const current=await deps.loadMetadata()
   if(a.revision!==latest.revision||!sameScope(scope,checked)||m.revision!==current.revision)throw Error('STALE_CONTEXT')
   return {metadataRevision:m.revision,slice:result}
 }

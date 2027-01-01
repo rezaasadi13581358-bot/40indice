@@ -1,6 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { execFileSync } from 'node:child_process'
+import { generateKeyPairSync, sign } from 'node:crypto'
+import { SandboxRegistry } from '../actor-registry/sandbox'
+import { identityKey } from '../actor-registry/identity.server'
+import { loadAuthorizedExplore, type AuthoritySnapshot } from './gateway.server'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ExploreReadPanel } from '../../components/ham-sarnevesht/ExploreReadPanel'
@@ -33,5 +37,36 @@ describe.skipIf(!active)('HS-DATA-002 actual PostgreSQL 16 / disposable CI',()=>
    expect(html).toContain('۶۷')
    expect(html).not.toContain('fixture-private')
    expect(html).not.toContain('06-withheld')
+   // Complete internal chain, real SQL; locally signed synthetic identities, not live Keycloak.
+   const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048})
+   const jwk=publicKey.export({format:'jwk'})
+   const policy={issuer:'https://sandbox.invalid/realm',audience:'hs-api',clientId:'hs-test',keys:[{kid:'test',kty:'RSA',n:jwk.n!,e:jwk.e!}]}
+   const now=Math.floor(Date.now()/1000)
+   const token=(sub:string)=>{
+     const enc=(x:unknown)=>Buffer.from(JSON.stringify(x)).toString('base64url')
+     const body=enc({alg:'RS256',kid:'test'})+'.'+enc({iss:policy.issuer,aud:policy.audience,azp:policy.clientId,typ:'Bearer',sub,iat:now-10,exp:now+600})
+     return body+'.'+sign('RSA-SHA256',Buffer.from(body),privateKey).toString('base64url')
+   }
+   const registry=new SandboxRegistry()
+   registry.add({id:'synthetic:actor',kind:'person',roles:['observer']})
+   const authority:AuthoritySnapshot={revision:'a1',policy,registry,
+     representations:[{id:'r1',identity:identityKey(policy.issuer,'allowed'),actorId:'synthetic:actor',from:now-60,until:now+600}],
+     grants:[{representationId:'r1',territory:q.geographyId,mission:'synthetic:health',resource:'synthetic:resource',action:'read',from:now-60,until:now+600}],
+     bindings:[{...q,mission:'synthetic:health',resource:'synthetic:resource',source:scope.sources[0]},
+       {...q,mission:'synthetic:health',resource:'synthetic:private',source:{id:'fixture-private',version:'1',accessLevel:'restricted'}}]}
+   let metadata={revision:'m1',definitions:[def]}
+   const deps={loadAuthority:async()=>authority,loadMetadata:async()=>metadata,read:readExploreSlice}
+   const request={...q,actorId:'synthetic:actor'}
+   const initial=await loadAuthorizedExplore(token('allowed'),request,deps)
+   expect(initial.slice.cards).toHaveLength(1)
+   expect(initial.slice.cards[0].observations.map(o=>o.id)).toEqual(['01-visible','07-invalid','08-unit'])
+   metadata={revision:'m2',definitions:[def,{...def,code:'TEST-2',nameFa:'سنجه جدید آزمایشی'}]}
+   const live=await loadAuthorizedExplore(token('allowed'),request,deps)
+   expect(live.metadataRevision).toBe('m2')
+   expect(live.slice.cards[1].observations[0].value).toBe(67)
+   expect(renderToStaticMarkup(createElement(ExploreReadPanel,{slice:live.slice}))).toContain('۶۷')
+   await expect(loadAuthorizedExplore(token('outsider'),request,deps)).rejects.toThrow('DENIED')
+   authority.grants[0].revoked=true
+   await expect(loadAuthorizedExplore(token('allowed'),request,deps)).rejects.toThrow('DENIED')
  },30000)
 })
