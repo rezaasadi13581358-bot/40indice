@@ -10,7 +10,8 @@ assert.equal(process.env.PGHOST,'localhost');assert.equal(process.env.PGDATABASE
 const issuer='http://localhost:8080/realms/smart-territory',clientId='kh-we-local',redirect='http://localhost:3000/auth/callback'
 const policy={issuer,audience:'kh-api',clientId,keys:(await fetch(issuer+'/protocol/openid-connect/certs').then(r=>r.json())).keys}
 const admin=new pg.Pool(),pool=new pg.Pool({user:'nm_tx_app',password:process.env.NM_TX_PASSWORD,max:8})
-const prefix='synthetic:003:co:e2e:',workspace=prefix+'workspace',geo=prefix+'geo',mission=prefix+'mission'
+// E2E and CO50 share the CI database. Isolate every CO50 fixture, including retries.
+const prefix=`synthetic:003:co:co50:${randomUUID()}:`,workspace=prefix+'workspace',geo=prefix+'geo',mission=prefix+'mission'
 const actor=i=>prefix+'actor-'+i,rep=i=>prefix+'rep-'+i
 const pending=new Set(),handler=graphHandler(pool,policy)
 const view=await readFile(new URL('./cocreation-view.mjs',import.meta.url))
