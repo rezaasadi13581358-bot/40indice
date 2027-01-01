@@ -1,4 +1,4 @@
-name: HS-DATA-005 isolated event-driven browser validation
+name: HS-DATA-007 durable registry and browser regression
 on:
   push:
     branches: [sandbox/hs-data-001]
@@ -81,3 +81,14 @@ jobs:
           name: hs-data-005-browser-evidence
           path: test-results/
           if-no-files-found: ignore
+      - name: Reuse pinned shared registry and verify durable authority
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin sandbox/negar-opt-003-b2
+          test "$(git rev-parse fbaaddf6f0b9c578874008cbeac6efa2f2453329:infra/negar-registry/001-registry.sql)" = 0ff95076b6f4d63a23989f93ff50531eac4f16ec
+          psql -X -v ON_ERROR_STOP=1 --single-transaction -f netlify/database/migrations/202612290100_kh_we_staging.sql
+          git show fbaaddf6f0b9c578874008cbeac6efa2f2453329:infra/negar-registry/001-registry.sql > /tmp/hs-shared-registry.sql
+          psql -X -v ON_ERROR_STOP=1 -f /tmp/hs-shared-registry.sql
+          psql -X -v ON_ERROR_STOP=1 -f infra/hs-data/durable-authority.sql
+          bash infra/hs-data/durable-authority-test.sh
