@@ -1,0 +1,43 @@
+name: RC4 D1 restricted migration rehearsal
+on:
+  push:
+    branches: [sandbox/negar-cloud-d1]
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local_ci_only
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 15
+    env:
+      PGHOST: localhost
+      PGPASSWORD: local_ci_only
+      PGUSER: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create restricted migration account
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -c "CREATE ROLE nm_migrator LOGIN CREATEROLE NOSUPERUSER NOBYPASSRLS PASSWORD 'local_ci_only'"
+          psql -X -v ON_ERROR_STOP=1 -c "CREATE DATABASE nm_d1_rehearsal OWNER nm_migrator"
+      - name: Rehearse actual DDL
+        env:
+          PGUSER: nm_migrator
+          PGDATABASE: nm_d1_rehearsal
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f netlify/database/migrations/20261218170532_create_districts/migration.sql
+          psql -X -v ON_ERROR_STOP=1 -f netlify/database/migrations/20261218205107_add_city_catalog/migration.sql
+          psql -X -v ON_ERROR_STOP=1 -f netlify/database/migrations/202612210300_nexus_schema.sql
+          psql -X -v ON_ERROR_STOP=1 -f netlify/database/migrations/202612210400_nexus_surveys.sql
+          psql -X -v ON_ERROR_STOP=1 -f netlify/database/migrations/202612290100_kh_we_staging.sql
+          psql -X -v ON_ERROR_STOP=1 -f infra/negar-cloud/d1-registry.sql
+          psql -X -v ON_ERROR_STOP=1 -c "SELECT 1 / CASE WHEN count(*)=9 AND bool_and(relrowsecurity AND relforcerowsecurity) THEN 1 ELSE 0 END FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='nm_registry' AND c.relkind='r'"
+          psql -X -v ON_ERROR_STOP=1 -c "SELECT 1 / CASE WHEN NOT rolsuper AND rolcreaterole AND NOT rolbypassrls THEN 1 ELSE 0 END FROM pg_roles WHERE rolname=current_user"
+          psql -X -v ON_ERROR_STOP=1 -c "SET ROLE nm_reg_client; SELECT count(*) FROM nm_registry.resource"
+          if psql -X -v ON_ERROR_STOP=1 -c "SET ROLE nm_reg_client; DELETE FROM nm_registry.resource"; then exit 1; fi
