@@ -1,0 +1,94 @@
+name: HS-DATA-007 durable registry and browser regression
+on:
+  push:
+    branches: [sandbox/nm-int-001-rc5]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hs_admin
+          POSTGRES_PASSWORD: hs_admin_test_only
+          POSTGRES_DB: hs_data_test
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U hs_admin -d hs_data_test" --health-interval 5s --health-timeout 5s --health-retries 15
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: hs_admin
+      PGPASSWORD: hs_admin_test_only
+      PGDATABASE: hs_data_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - name: Apply existing authoritative schema migrations only
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v psql || { sudo apt-get update -qq; sudo apt-get install -y postgresql-client; }
+          for f in netlify/database/migrations/20261218170532_create_districts/migration.sql netlify/database/migrations/20261218205107_add_city_catalog/migration.sql netlify/database/migrations/202612210300_nexus_schema.sql netlify/database/migrations/202612210400_nexus_surveys.sql; do
+            psql -X -v ON_ERROR_STOP=1 --single-transaction -f "$f"
+          done
+          psql -X -v ON_ERROR_STOP=1 -c "SELECT table_name,count(*) AS columns FROM information_schema.columns WHERE table_schema='public' GROUP BY table_name ORDER BY table_name"
+          psql -X -v ON_ERROR_STOP=1 --single-transaction -f infra/hs-data/fixture.sql
+      - name: Prove database reader cannot mutate or read unrelated tables
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PGUSER=hs_reader PGPASSWORD=hs_reader_test_only
+          test "$(psql -X -Atc 'SHOW transaction_read_only')" = on
+          test "$(psql -X -Atc "SELECT has_table_privilege(current_user,'nexus_observations','INSERT')")" = f
+          test "$(psql -X -Atc "SELECT has_table_privilege(current_user,'cities','SELECT')")" = f
+          if psql -X -v ON_ERROR_STOP=1 -c "UPDATE nexus_observations SET raw_value=0"; then exit 1; fi
+          if psql -X -v ON_ERROR_STOP=1 -c "SET transaction_read_only=off; UPDATE nexus_observations SET raw_value=0"; then exit 1; fi
+          if psql -X -v ON_ERROR_STOP=1 -c "SELECT * FROM cities"; then exit 1; fi
+      - name: Test actual server adapter and React output against PostgreSQL
+        env:
+          HS_DATA_PG_TEST: '1'
+          ATLAS_DB_URL: postgresql://hs_reader:hs_reader_test_only@127.0.0.1:5432/hs_data_test
+          NETLIFY_DB_URL: postgresql://hs_reader:hs_reader_test_only@127.0.0.1:5432/hs_data_test
+          NETLIFY_DB_DRIVER: server
+        run: pnpm exec vitest run src/lib/hs-data/read.pg.test.ts
+      - name: Prepare versioned synthetic metadata snapshot
+        run: psql -X -v ON_ERROR_STOP=1 --single-transaction -f infra/hs-data/browser-fixture.sql
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Two independent browser contexts with real SQL
+        env:
+          HS_BROWSER_TEST: '1'
+          HS_SESSION_ONE: fixture-session-one-004-local
+          HS_SESSION_TWO: fixture-session-two-004-local
+          ATLAS_DB_URL: postgresql://hs_reader:hs_reader_test_only@127.0.0.1:5432/hs_data_test
+          NETLIFY_DB_URL: postgresql://hs_reader:hs_reader_test_only@127.0.0.1:5432/hs_data_test
+          NETLIFY_DB_DRIVER: server
+        run: pnpm exec playwright test --config=playwright.hs-data.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hs-data-005-browser-evidence
+          path: test-results/
+          if-no-files-found: ignore
+      - name: Reuse pinned shared registry and verify durable authority
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin sandbox/negar-opt-003-b2
+          test "$(git rev-parse fbaaddf6f0b9c578874008cbeac6efa2f2453329:infra/negar-registry/001-registry.sql)" = 0ff95076b6f4d63a23989f93ff50531eac4f16ec
+          psql -X -v ON_ERROR_STOP=1 --single-transaction -f netlify/database/migrations/202612290100_kh_we_staging.sql
+          git show fbaaddf6f0b9c578874008cbeac6efa2f2453329:infra/negar-registry/001-registry.sql > /tmp/hs-shared-registry.sql
+          psql -X -v ON_ERROR_STOP=1 -f /tmp/hs-shared-registry.sql
+          psql -X -v ON_ERROR_STOP=1 -f infra/hs-data/durable-authority.sql
+          bash infra/hs-data/durable-authority-test.sh
