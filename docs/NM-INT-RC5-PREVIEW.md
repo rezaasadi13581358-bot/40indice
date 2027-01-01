@@ -1,0 +1,1 @@
+Public static preview only. No API, database, credentials or real user data. Existing Render services untouched. Build via vite.render.config.ts. No automatic deployment. Local file inputs only for nonconfidential examples. Operational authentication and persistent storage remain separate acceptance gates.
