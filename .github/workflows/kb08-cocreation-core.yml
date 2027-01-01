@@ -120,6 +120,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f infra/negar-integrated/004-cocreation.sql
           cp infra/negar-integrated/cocreation*.mjs /tmp/nm-core/
           node /tmp/nm-core/cocreation-test.mjs
+          node /tmp/nm-core/cocreation-e2e.mjs
       - name: Remove disposable Keycloak
         if: always()
         working-directory: infra/keycloak
