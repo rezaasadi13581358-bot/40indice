@@ -1,0 +1,167 @@
+{
+  "id": "SSTI-MAS-EWS-001",
+  "version": "0.1",
+  "baseline": "4beeec46424df339a81163d7722d869f34843ace",
+  "evidence": {
+    "run": 53110634474,
+    "job": 164463548904,
+    "scope": "disposable CI; two co-creation identities; 50 CORE003 identities; not production"
+  },
+  "streams": [
+    {
+      "id": "A",
+      "title": "زیرساخت و همکاری",
+      "nodes": [
+        {
+          "id": "A0",
+          "title": "چرخه هم‌آفرینی دو هویت",
+          "state": "verified-sandbox",
+          "evidence": "https://github.com/rezaasadi13581358-bot/40indice/actions/runs/53110634474"
+        },
+        {
+          "id": "A1",
+          "title": "۵۰ عامل هم‌آفرین",
+          "state": "planned",
+          "depends": [
+            "A0"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B",
+      "title": "معماری چندعاملی",
+      "nodes": [
+        {
+          "id": "B1",
+          "title": "قرارداد استقلال عامل",
+          "state": "planned",
+          "depends": [
+            "A0"
+          ]
+        },
+        {
+          "id": "B2",
+          "title": "مقایسه تک‌عامل و چندعامل",
+          "state": "planned",
+          "depends": [
+            "B1"
+          ]
+        },
+        {
+          "id": "B3",
+          "title": "عامل‌های هوشمند واقعی",
+          "state": "planned",
+          "depends": [
+            "B2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C",
+      "title": "راهبری معرفتی و نقشه راه",
+      "nodes": [
+        {
+          "id": "C0",
+          "title": "قانون اساسی و اصل ۴۸",
+          "state": "partial-unverified"
+        },
+        {
+          "id": "C1",
+          "title": "شاخص‌های جهت و شتاب",
+          "state": "specified"
+        },
+        {
+          "id": "C2",
+          "title": "نقشه سه‌بعدی زنده و گفت‌وگو",
+          "state": "planned",
+          "depends": [
+            "C0",
+            "C1",
+            "A0"
+          ]
+        }
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "id": "M01",
+      "definition": "accepted capabilities per week",
+      "unit": "count/week",
+      "value": null
+    },
+    {
+      "id": "M02",
+      "definition": "idea to accepted capability",
+      "unit": "hours",
+      "value": null
+    },
+    {
+      "id": "M03",
+      "definition": "independently completed decisions",
+      "unit": "ratio",
+      "value": null
+    },
+    {
+      "id": "M04",
+      "definition": "central coordinator dependent actions",
+      "unit": "ratio",
+      "value": null
+    },
+    {
+      "id": "M05",
+      "definition": "valid cross-agent messages",
+      "unit": "ratio",
+      "value": null
+    },
+    {
+      "id": "M06",
+      "definition": "quality gain vs single-agent matched budget",
+      "unit": "difference",
+      "value": null
+    },
+    {
+      "id": "M07",
+      "definition": "components reused without modification",
+      "unit": "ratio",
+      "value": null
+    },
+    {
+      "id": "M08",
+      "definition": "coordination cost",
+      "unit": "tokens and latency",
+      "value": null
+    },
+    {
+      "id": "M09",
+      "definition": "task success under agent failure",
+      "unit": "ratio",
+      "value": null
+    },
+    {
+      "id": "M10",
+      "definition": "validated emergent capabilities",
+      "unit": "count",
+      "value": null
+    },
+    {
+      "id": "M11",
+      "definition": "regression pass rate",
+      "unit": "ratio",
+      "value": null
+    },
+    {
+      "id": "M12",
+      "definition": "human agency measured by field study",
+      "unit": "unmeasured",
+      "value": null
+    }
+  ],
+  "policy": {
+    "noPaidProvider": true,
+    "noProductionWrites": true,
+    "acceptance": "Evidence required; unknown is not zero; no fabricated velocity; compare equal budgets and retain failures."
+  }
+}
