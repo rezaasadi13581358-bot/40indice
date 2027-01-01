@@ -1,0 +1,62 @@
+name: SSTI 3SPACE POC
+on:
+  push:
+    branches: [sandbox/ssti-3space-poc-001]
+    paths: ['.github/workflows/ssti-3space-poc-001.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Prepare isolated PostgreSQL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-16-postgis-3 postgresql-16-pgvector
+          sudo pg_ctlcluster 16 main start || sudo pg_ctlcluster 16 main status
+          sudo -u postgres createdb ssti_poc
+      - name: GEO SEM and identity assertions
+        run: |
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 ssti_poc <<'SQL'
+          CREATE EXTENSION postgis;
+          CREATE EXTENSION vector;
+          SELECT postgis_full_version();
+          SELECT extname, extversion FROM pg_extension WHERE extname IN ('postgis','vector');
+          CREATE TEMP TABLE elements(id text PRIMARY KEY, geo geometry(Point,4326), embedding vector(3));
+          INSERT INTO elements VALUES ('A',ST_SetSRID(ST_MakePoint(0,0),4326),'[1,0,0]'),('B',ST_SetSRID(ST_MakePoint(0.01,0),4326),'[0.8,0.6,0]'),('C',ST_SetSRID(ST_MakePoint(0.03,0),4326),'[0,1,0]');
+          DO $$
+          DECLARE d double precision; ids text[];
+          BEGIN
+            SELECT ST_Distance(a.geo::geography,b.geo::geography) INTO d FROM elements a,elements b WHERE a.id='A' AND b.id='B';
+            IF abs(d-1113.1949)>1.113 THEN RAISE EXCEPTION 'GEO-01 failed: %',d; END IF;
+            RAISE NOTICE 'GEO-01 PASS distance=%',d;
+            SELECT array_agg(id ORDER BY id) INTO ids FROM elements WHERE ST_DWithin(geo::geography,ST_SetSRID(ST_MakePoint(0,0),4326)::geography,1500);
+            IF ids IS DISTINCT FROM ARRAY['A','B'] THEN RAISE EXCEPTION 'GEO-02 failed'; END IF;
+            RAISE NOTICE 'GEO-02 PASS';
+            SELECT array_agg(id ORDER BY embedding <=> '[1,0,0]'::vector) INTO ids FROM elements;
+            IF ids IS DISTINCT FROM ARRAY['A','B','C'] THEN RAISE EXCEPTION 'SEM-01 rank failed'; END IF;
+            IF abs((SELECT embedding <=> '[1,0,0]'::vector FROM elements WHERE id='B')-0.2)>0.001 THEN RAISE EXCEPTION 'SEM-01 score failed'; END IF;
+            RAISE NOTICE 'SEM-01 PASS';
+            IF (SELECT count(*) FROM elements WHERE geo IS NOT NULL AND embedding IS NOT NULL)<>3 THEN RAISE EXCEPTION 'INT-01 failed'; END IF;
+            RAISE NOTICE 'INT-01 database identity PASS';
+          END $$;
+          SQL
+      - name: Cytoscape directed graph assertions
+        run: |
+          mkdir -p "$RUNNER_TEMP/rel-poc"
+          cd "$RUNNER_TEMP/rel-poc"
+          npm init -y
+          npm install --ignore-scripts --save-exact cytoscape@3.33.1
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          const cytoscape=require('cytoscape');
+          const cy=cytoscape({headless:true,elements:[...['A','B','C'].map(id=>({data:{id}})),{data:{id:'ab',source:'A',target:'B'}},{data:{id:'bc',source:'B',target:'C'}}]});
+          const a=cy.getElementById('A'), c=cy.getElementById('C');
+          assert.equal(a.successors().nodes().length,2);
+          assert.equal(c.successors().nodes().length,0);
+          assert.equal(cy.elements().dijkstra({root:a,directed:true}).distanceTo(c),2);
+          assert.deepEqual(cy.nodes().map(n=>n.id()).sort(),['A','B','C']);
+          console.log('REL-01 PASS; REL-02 PASS; INT-01 graph identity PASS');
+          cy.destroy();
+          JS
