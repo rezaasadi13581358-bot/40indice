@@ -1,0 +1,67 @@
+{
+  "id": "NM-ECO-DATA-001",
+  "version": "0.1",
+  "status": "partial_unverified",
+  "baseline_year": 1395,
+  "freight_reference_year": 1398,
+  "sources": [
+    {
+      "id": "D01",
+      "publisher": "CBI",
+      "url": "https://www.cbi.ir",
+      "status": "publication_reported_numeric_file_missing",
+      "activities": 89,
+      "products": 130
+    },
+    {
+      "id": "D02",
+      "publisher": "SCI",
+      "url": "https://irdatahub.com/en/yearbook/1395/",
+      "status": "regional_accounts_not_acquired"
+    },
+    {
+      "id": "D03",
+      "publisher": "RMTO",
+      "url": "https://iranopendata.org/res/get/datasets/Sources/iod372.pdf#page=6",
+      "status": "partial_transcription_unverified",
+      "unit": "1000 tonnes",
+      "origin": "East Azerbaijan",
+      "sample_destinations": {
+        "East Azerbaijan": 7031,
+        "West Azerbaijan": 2335,
+        "Tehran": 1761,
+        "Alborz": 796,
+        "Ardabil": 714,
+        "Isfahan": 502,
+        "Razavi Khorasan": 492,
+        "Zanjan": 459,
+        "Khuzestan": 445
+      }
+    },
+    {
+      "id": "D04",
+      "status": "official_concordance_missing",
+      "rule": "many-to-many mapping with weights and provenance; no assumed equal weights"
+    },
+    {
+      "id": "D05",
+      "status": "initial_gap_register",
+      "gaps": [
+        "national transaction matrix",
+        "regional output and value added",
+        "complete 31x31 freight matrix",
+        "commodity prices",
+        "official classifications",
+        "rail and other modes",
+        "services flows",
+        "same-year freight"
+      ]
+    }
+  ],
+  "rules": [
+    "missing is null not zero",
+    "physical freight is not monetary trade",
+    "no production ingestion before source verification",
+    "preserve original units and vintage"
+  ]
+}
