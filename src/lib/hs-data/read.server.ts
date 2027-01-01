@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, or } from 'drizzle-orm'
+import { and, asc, eq, isNull, ne, or } from 'drizzle-orm'
 import { nexusObservations as o, nexusSources as s } from '../../../db/schema'
 import { INDICATORS } from '../nexus/config'
 import { authorizeRead, projectSlice, type Definition, type ExploreQuery, type ReadScope } from './contract'
@@ -16,7 +16,7 @@ export async function readExploreSlice(query: ExploreQuery, scope: ReadScope, de
     calculationVersion:o.calculationVersion, uncertainty:o.uncertainty, qualityFlags:o.qualityFlags,
   }).from(o).innerJoin(s,and(eq(o.sourceId,s.id),eq(o.sourceVersion,s.version)))
     .where(and(eq(o.geographyId,query.geographyId),eq(o.timePeriod,query.timePeriod),
-      eq(o.capitalId,query.capitalId),isNull(o.populationGroup),sourceFilter))
+      eq(o.capitalId,query.capitalId),isNull(o.populationGroup),ne(o.missingness,'WITHHELD'),sourceFilter))
     .orderBy(asc(o.id)).limit(101)
   return projectSlice(query,scope,definitions,rows.slice(0,100),rows.length>100)
 }
